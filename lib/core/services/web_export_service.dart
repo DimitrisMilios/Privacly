@@ -1,0 +1,45 @@
+import 'package:flutter/services.dart';
+
+import 'web_export_service_stub.dart'
+    if (dart.library.js_interop) 'web_export_service_web.dart' as platform;
+
+/// Browser export, clipboard, navigation, and localStorage facade.
+///
+/// Uses `package:web` when compiled for Flutter Web and safe no-ops in VM tests.
+class WebExportService {
+  const WebExportService();
+
+  static const String draftStorageKey = 'privacly_draft_v1';
+
+  Future<void> copyToClipboard(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+  }
+
+  void downloadHtmlFile({required String filename, required String htmlContent}) {
+    platform.downloadHtmlFile(filename: filename, htmlContent: htmlContent);
+  }
+
+  void openInNewTab(String url) {
+    platform.openInNewTab(url);
+  }
+
+  void printCurrentPage() {
+    platform.printCurrentPage();
+  }
+
+  String getCurrentOrigin() => platform.getCurrentOrigin();
+
+  void setDocumentTitle(String title) {
+    platform.setDocumentTitle(title);
+  }
+
+  void saveDraft(String jsonString) {
+    platform.saveLocalStorage(draftStorageKey, jsonString);
+  }
+
+  String? loadDraft() => platform.readLocalStorage(draftStorageKey);
+
+  void clearDraft() {
+    platform.removeLocalStorage(draftStorageKey);
+  }
+}

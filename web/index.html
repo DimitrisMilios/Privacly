@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Privacly — Free, zero-backend Privacy Policy and Terms &amp; Conditions generator and instant URL host for App Store &amp; Google Play indie developers.">
+
+  <!-- iOS / PWA meta tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Privacly">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="theme-color" content="#E9F0FA">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <title>Privacly — Instant App Privacy Policy &amp; Terms Generator</title>
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E9F0FA;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: #E9F0FA;
+      opacity: 1;
+      transition: opacity 240ms ease-out;
+      pointer-events: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #splash.splash-hide {
+      opacity: 0;
+    }
+    #splash .splash-badge {
+      width: 84px;
+      height: 84px;
+      border-radius: 26px;
+      background: #4D688C;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 18px 34px rgba(51, 72, 102, 0.28),
+        inset 4px 4px 10px rgba(110, 140, 179, 0.55),
+        inset -4px -4px 10px rgba(51, 72, 102, 0.55);
+      animation: splashBob 2.2s ease-in-out infinite;
+    }
+    #splash .splash-wordmark {
+      font-family: Nunito, "Nunito Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: #2B2D2A;
+    }
+    @keyframes splashBob {
+      0%, 100% { transform: translateY(-5px); }
+      50% { transform: translateY(5px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .splash-badge { animation: none; }
+      #splash { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-badge">
+      <svg width="42" height="42" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2.5L4.5 5.5V11.2C4.5 16.2 7.7 20.6 12 22C16.3 20.6 19.5 16.2 19.5 11.2V5.5L12 2.5Z" fill="#FFFBF7" fill-opacity="0.95"/>
+        <path d="M9.6 12.2L11.2 13.8L14.8 10.2" stroke="#4D688C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="splash-wordmark">Privacly</div>
+  </div>
+
+  <script src="flutter_bootstrap.js" async></script>
+
+  <script>
+    (function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+      var removed = false;
+
+      function removeSplash() {
+        if (removed) return;
+        removed = true;
+        splash.classList.add('splash-hide');
+        var done = false;
+        function finish() {
+          if (done) return;
+          done = true;
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }
+        splash.addEventListener('transitionend', finish, { once: true });
+        setTimeout(finish, 400);
+      }
+
+      function flutterIsUp() {
+        return !!(document.querySelector('flutter-view') || document.querySelector('flt-glass-pane'));
+      }
+
+      function onFlutterUp() {
+        setTimeout(removeSplash, 260);
+      }
+
+      if (flutterIsUp()) {
+        onFlutterUp();
+        return;
+      }
+
+      var observer = null;
+      if (typeof MutationObserver !== 'undefined') {
+        observer = new MutationObserver(function () {
+          if (flutterIsUp()) {
+            observer.disconnect();
+            onFlutterUp();
+          }
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+      } else {
+        var poll = setInterval(function () {
+          if (flutterIsUp()) {
+            clearInterval(poll);
+            onFlutterUp();
+          }
+        }, 100);
+      }
+
+      setTimeout(function () {
+        if (observer) observer.disconnect();
+        removeSplash();
+      }, 15000);
+    })();
+  </script>
+</body>
+</html>
