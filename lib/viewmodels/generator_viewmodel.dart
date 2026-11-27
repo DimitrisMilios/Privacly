@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../core/constants/legal_clauses.dart';
+import '../core/services/cloud_hosting_service.dart';
 import '../core/services/url_codec_service.dart';
 import '../core/services/web_export_service.dart';
+import '../models/hosted_project.dart';
 import '../models/policy_config.dart';
+import '../models/policy_template_style.dart';
 import '../models/sdk_item.dart';
 
 enum PreviewFormat {
@@ -37,17 +40,26 @@ enum PolicyPreset {
 class ExportActionResult {
   final bool success;
   final String message;
+  final bool requiresAuth;
+  final bool requiresLegalConsent;
 
-  const ExportActionResult({required this.success, required this.message});
+  const ExportActionResult({
+    required this.success,
+    required this.message,
+    this.requiresAuth = false,
+    this.requiresLegalConsent = false,
+  });
 }
 
 /// MVVM ViewModel for the Privacly Generator Studio (`/`).
 ///
-/// Owns [PolicyConfig], validation, cached live document generation,
-/// zero-backend URL encoding, localStorage draft persistence, and exports.
+/// Owns [PolicyConfig], [PolicyTemplateStyle], validation, cached live document generation,
+/// Google/GitHub developer authentication, mandatory legal disclaimer consent,
+/// and the 5-project Cloud Hosting slots (`slot_1` .. `slot_5`).
 class GeneratorViewModel extends ChangeNotifier {
   final UrlCodecService _codec;
   final WebExportService _exportService;
+  final CloudHostingService _hostingService;
 
   late PolicyConfig _config;
   PreviewFormat _previewFormat = PreviewFormat.rendered;
@@ -56,6 +68,12 @@ class GeneratorViewModel extends ChangeNotifier {
   int _mobilePaneIndex = 0;
   int _formRevision = 0;
   String? _initialBannerMessage;
+
+  // Auth & 5-Project Cloud Hosting state
+  AuthUser? _currentUser;
+  List<HostedProject> _hostedProjects = const [];
+  String? _activeProjectSlugId;
+  bool _isPublishing = false;
 
   // Cached derived artifacts recomputed only when _config changes.
   late LegalDocument _privacyDoc;
@@ -68,17 +86,39 @@ class GeneratorViewModel extends ChangeNotifier {
   GeneratorViewModel({
     UrlCodecService codec = const UrlCodecService(),
     WebExportService exportService = const WebExportService(),
+    CloudHostingService? hostingService,
     String? initialAppName,
     String? initialEncodedPayload,
   })  : _codec = codec,
-        _exportService = exportService {
+        _exportService = exportService,
+        _hostingService = hostingService ?? CloudHostingService(codec: codec, storage: exportService) {
     _config = _resolveInitialConfig(
       initialAppName: initialAppName,
       initialEncodedPayload: initialEncodedPayload,
     );
+    _currentUser = _hostingService.loadCurrentUser();
     _recomputeArtifacts();
     _syncPreviewTab();
-    _exportService.setDocumentTitle('Privacly — Instant App Privacy Policy & Terms Generator');
+    _exportService.setDocumentTitle('Privacly — App Privacy Policy & Terms Studio');
+    if (_currentUser != null) {
+      _refreshHostedProjects();
+    }
+  }
+
+  Future<void> _refreshHostedProjects() async {
+    final user = _currentUser;
+    if (user == null) {
+      _hostedProjects = const [];
+      _activeProjectSlugId = null;
+      notifyListeners();
+      return;
+    }
+    _hostedProjects = await _hostingService.listUserProjects(user.uid);
+    if (_activeProjectSlugId != null && !_hostedProjects.any((p) => p.slugId == _activeProjectSlugId)) {
+      _activeProjectSlugId = null;
+    }
+    _recomputeArtifacts();
+    notifyListeners();
   }
 
   PolicyConfig _resolveInitialConfig({
@@ -87,13 +127,13 @@ class GeneratorViewModel extends ChangeNotifier {
   }) {
     PolicyConfig? resolved;
 
-    // 1. Incoming ?d=... (from "Duplicate in Privacly").
+    // 1. Incoming ?d=...
     if (initialEncodedPayload != null && initialEncodedPayload.trim().isNotEmpty) {
       try {
         resolved = _codec.decode(initialEncodedPayload);
-        _initialBannerMessage = 'Loaded policy copy from shared link.';
+        _initialBannerMessage = 'Loaded policy configuration.';
       } on UrlCodecException {
-        _initialBannerMessage = 'Could not decode shared link; started a fresh draft.';
+        _initialBannerMessage = 'Could not decode link; started a fresh draft.';
       }
     }
 
@@ -106,9 +146,7 @@ class GeneratorViewModel extends ChangeNotifier {
           if (map is Map<String, dynamic>) {
             resolved = PolicyConfig.fromCompactJson(map);
           }
-        } catch (_) {
-          // Ignore stale/invalid localStorage data.
-        }
+        } catch (_) {}
       }
     }
 
@@ -125,11 +163,32 @@ class GeneratorViewModel extends ChangeNotifier {
 
   // Getters
   PolicyConfig get config => _config;
+  PolicyTemplateStyle get templateStyle => _config.templateStyle;
   PreviewFormat get previewFormat => _previewFormat;
   ActiveDocTab get previewDocTab => _previewDocTab;
   String get sdkSearchQuery => _sdkSearchQuery;
   int get mobilePaneIndex => _mobilePaneIndex;
   int get formRevision => _formRevision;
+
+  AuthUser? get currentUser => _currentUser;
+  bool get isSignedIn => _currentUser != null;
+  bool get hasAcceptedLegalConsent => _currentUser?.legalConsentAccepted == true;
+  List<HostedProject> get hostedProjects => _hostedProjects;
+  int get hostedProjectCount => _hostedProjects.length;
+  int get maxProjects => HostedProject.maxProjectsPerUser;
+  bool get hasReachedProjectLimit =>
+      _activeProjectSlugId == null && _hostedProjects.length >= HostedProject.maxProjectsPerUser;
+  String? get activeProjectSlugId => _activeProjectSlugId;
+  bool get isPublishing => _isPublishing;
+
+  HostedProject? get activeHostedProject {
+    if (_activeProjectSlugId == null) return null;
+    for (final p in _hostedProjects) {
+      if (p.slugId == _activeProjectSlugId) return p;
+    }
+    return null;
+  }
+
   String? consumeInitialBannerMessage() {
     final msg = _initialBannerMessage;
     _initialBannerMessage = null;
@@ -207,6 +266,164 @@ class GeneratorViewModel extends ChangeNotifier {
     return '$base-$suffix.html';
   }
 
+  // --- Auth & 5-Project Hosting Actions ---
+
+  Future<ExportActionResult> signIn({
+    required AuthProviderType provider,
+    String? email,
+    String? displayName,
+    bool acceptLegalConsent = false,
+  }) async {
+    var user = await _hostingService.signInWithProvider(
+      provider: provider,
+      customEmail: email,
+      customDisplayName: displayName,
+    );
+    if (acceptLegalConsent && !user.legalConsentAccepted) {
+      user = await _hostingService.recordLegalConsent(user);
+    }
+    _currentUser = user;
+    await _refreshHostedProjects();
+    return ExportActionResult(
+      success: true,
+      message: 'Signed in with ${provider.label} as ${user.email}. (${_hostedProjects.length}/$maxProjects slots used)',
+    );
+  }
+
+  Future<ExportActionResult> acceptLegalDisclaimer() async {
+    final user = _currentUser;
+    if (user == null) {
+      return const ExportActionResult(
+        success: false,
+        message: 'Sign in with Google or GitHub first.',
+        requiresAuth: true,
+      );
+    }
+    _currentUser = await _hostingService.recordLegalConsent(user);
+    notifyListeners();
+    return const ExportActionResult(
+      success: true,
+      message: 'Legal disclaimer accepted. You can now publish up to 5 hosted policies.',
+    );
+  }
+
+  Future<ExportActionResult> signOut() async {
+    await _hostingService.signOut();
+    _currentUser = null;
+    _hostedProjects = const [];
+    _activeProjectSlugId = null;
+    _recomputeArtifacts();
+    notifyListeners();
+    return const ExportActionResult(success: true, message: 'Signed out of your developer account.');
+  }
+
+  Future<ExportActionResult> deleteAccountAndAllHostedPolicies() async {
+    final user = _currentUser;
+    if (user == null) {
+      return const ExportActionResult(success: false, message: 'No active account.');
+    }
+    await _hostingService.deleteAccountAndAllPolicies(user);
+    _currentUser = null;
+    _hostedProjects = const [];
+    _activeProjectSlugId = null;
+    _recomputeArtifacts();
+    notifyListeners();
+    return const ExportActionResult(
+      success: true,
+      message: 'Account and all hosted privacy policy links permanently deleted.',
+    );
+  }
+
+  /// Creates a new project draft slot so the next publish creates a fresh `/p/<slug-id>`.
+  void startNewProjectDraft() {
+    _activeProjectSlugId = null;
+    _formRevision++;
+    _updateConfig(
+      PolicyConfig.initial().copyWith(
+        devName: _config.devName,
+        email: _config.email,
+        supportUrl: _config.supportUrl,
+        templateStyle: _config.templateStyle,
+      ),
+    );
+  }
+
+  /// Loads one of the developer's 5 hosted projects into the studio for live editing.
+  void selectHostedProject(HostedProject project) {
+    _activeProjectSlugId = project.slugId;
+    _formRevision++;
+    _updateConfig(project.config);
+  }
+
+  /// Publishes a new `/p/<slug-id>` policy or updates the currently selected project slot.
+  Future<ExportActionResult> publishOrUpdateHostedPolicy() async {
+    if (!isValid) {
+      return const ExportActionResult(
+        success: false,
+        message: 'Fill in App Name, Developer, and a valid Email before publishing.',
+      );
+    }
+    final user = _currentUser;
+    if (user == null) {
+      return const ExportActionResult(
+        success: false,
+        message: 'Sign in with Google or GitHub to publish & host your policy link (up to 5 free projects).',
+        requiresAuth: true,
+      );
+    }
+    if (!user.legalConsentAccepted) {
+      return const ExportActionResult(
+        success: false,
+        message: 'Please accept the mandatory Non-Liability & Hosting Terms before publishing.',
+        requiresLegalConsent: true,
+      );
+    }
+
+    _isPublishing = true;
+    notifyListeners();
+    try {
+      final isUpdate = _activeProjectSlugId != null;
+      final saved = await _hostingService.saveOrPublishProject(
+        user: user,
+        config: _config,
+        existingSlugId: _activeProjectSlugId,
+      );
+      _activeProjectSlugId = saved.slugId;
+      _hostedProjects = await _hostingService.listUserProjects(user.uid);
+      _recomputeArtifacts();
+      await _exportService.copyToClipboard(_hostedUrl);
+      return ExportActionResult(
+        success: true,
+        message: isUpdate
+            ? 'Updated /p/${saved.slugId} (Slot ${saved.slotIndex}/$maxProjects) & copied link!'
+            : 'Published /p/${saved.slugId} (Slot ${saved.slotIndex}/$maxProjects) & copied link!',
+      );
+    } on CloudHostingException catch (e) {
+      return ExportActionResult(success: false, message: e.message);
+    } finally {
+      _isPublishing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ExportActionResult> deleteHostedProject(String slugId) async {
+    final user = _currentUser;
+    if (user == null) {
+      return const ExportActionResult(success: false, message: 'Sign in required.');
+    }
+    await _hostingService.deleteProject(user: user, slugId: slugId);
+    if (_activeProjectSlugId == slugId) {
+      _activeProjectSlugId = null;
+    }
+    _hostedProjects = await _hostingService.listUserProjects(user.uid);
+    _recomputeArtifacts();
+    notifyListeners();
+    return ExportActionResult(
+      success: true,
+      message: 'Deleted /p/$slugId (${_hostedProjects.length}/$maxProjects slots used).',
+    );
+  }
+
   // Mutations
   void setAppName(String value) => _updateConfig(_config.copyWith(appName: value));
   void setDevName(String value) => _updateConfig(_config.copyWith(devName: value));
@@ -223,10 +440,43 @@ class GeneratorViewModel extends ChangeNotifier {
     _updateConfig(_config.copyWith(monetization: value));
   }
 
+  // Template Style Mutations (Natural non-claymorphism public page design)
+  void setTemplateThemeMode(PolicyThemeMode mode) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(themeMode: mode)));
+  }
+
+  void setTemplateFontFamily(PolicyFontFamily family) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(fontFamily: family)));
+  }
+
+  void setTemplateLayoutStyle(PolicyLayoutStyle layout) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(layoutStyle: layout)));
+  }
+
+  void setTemplateAccentHex(String hex) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(accentHex: hex)));
+  }
+
+  void setTemplateLogoUrl(String url) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(logoUrl: url)));
+  }
+
+  void setTemplateHeaderTagline(String tagline) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(headerTagline: tagline)));
+  }
+
+  void setTemplateFooterNote(String note) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(footerNote: note)));
+  }
+
+  void setTemplateShowToc(bool show) {
+    _updateConfig(_config.copyWith(templateStyle: _config.templateStyle.copyWith(showTableOfContents: show)));
+  }
+
   void togglePlatform(AppPlatform platform) {
     final next = Set<AppPlatform>.from(_config.platforms);
     if (next.contains(platform)) {
-      if (next.length == 1) return; // Always keep at least one platform selected.
+      if (next.length == 1) return;
       next.remove(platform);
     } else {
       next.add(platform);
@@ -338,12 +588,13 @@ class GeneratorViewModel extends ChangeNotifier {
         PolicyConfig.saasSubscription(appName: keepApp, devName: keepDev, email: keepEmail),
     };
     _formRevision++;
-    _updateConfig(next);
+    _updateConfig(next.copyWith(templateStyle: _config.templateStyle));
   }
 
   void resetDraft() {
     _exportService.clearDraft();
     _sdkSearchQuery = '';
+    _activeProjectSlugId = null;
     _formRevision++;
     _updateConfig(PolicyConfig.initial());
   }
@@ -356,10 +607,20 @@ class GeneratorViewModel extends ChangeNotifier {
         message: 'Fill in App Name, Developer, and a valid Email before copying your hosted link.',
       );
     }
+    if (!isSignedIn) {
+      return const ExportActionResult(
+        success: false,
+        message: 'Sign in with Google or GitHub to publish & copy your hosted policy link.',
+        requiresAuth: true,
+      );
+    }
+    if (_activeProjectSlugId == null) {
+      return publishOrUpdateHostedPolicy();
+    }
     await _exportService.copyToClipboard(_hostedUrl);
-    return const ExportActionResult(
+    return ExportActionResult(
       success: true,
-      message: 'Hosted /view link copied — ready to paste into App Store Connect & Google Play!',
+      message: 'Copied $_hostedUrl — ready for App Store Connect & Google Play!',
     );
   }
 
@@ -367,11 +628,11 @@ class GeneratorViewModel extends ChangeNotifier {
     if (!isValid) {
       return const ExportActionResult(
         success: false,
-        message: 'Fix required fields before opening the live /view page.',
+        message: 'Fix required fields before opening the live policy page.',
       );
     }
     _exportService.openInNewTab(_hostedUrl);
-    return const ExportActionResult(success: true, message: 'Opened live /view page in a new tab.');
+    return const ExportActionResult(success: true, message: 'Opened live policy page in a new tab.');
   }
 
   Future<ExportActionResult> copyMarkdown() async {
@@ -408,7 +669,13 @@ class GeneratorViewModel extends ChangeNotifier {
     _markdownOutput = LegalClauses.buildMarkdown(_config);
     _htmlOutput = LegalClauses.buildStandaloneHtml(_config);
     _encodedPayload = _codec.encode(_config);
-    _hostedUrl = _codec.buildHostedUrl(_config, origin: _exportService.getCurrentOrigin());
+    final origin = _exportService.getCurrentOrigin();
+    if (_activeProjectSlugId != null && _activeProjectSlugId!.isNotEmpty) {
+      final cleanOrigin = origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
+      _hostedUrl = '$cleanOrigin/p/$_activeProjectSlugId';
+    } else {
+      _hostedUrl = _codec.buildHostedUrl(_config, origin: origin);
+    }
   }
 
   void _syncPreviewTab() {

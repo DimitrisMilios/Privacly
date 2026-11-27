@@ -7,6 +7,7 @@ import 'core/theme/clay_theme.dart';
 import 'viewmodels/generator_viewmodel.dart';
 import 'viewmodels/viewer_viewmodel.dart';
 import 'views/generator/generator_screen.dart';
+import 'views/legal/privacly_legal_screen.dart';
 import 'views/viewer/policy_viewer_screen.dart';
 
 void main() {
@@ -15,8 +16,10 @@ void main() {
 }
 
 /// Root Flutter Web application with clean path routing:
-/// - `/` (supports `?appName=` prefill and `?d=` duplication)
-/// - `/view?d=` (standalone zero-backend legal document reader)
+/// - `/` (Developer Claymorphism Studio with Google/GitHub Auth & 5-Project Manager)
+/// - `/p/<slug-id>` (Natural HTML-like public hosted policy page with zero Privacly branding)
+/// - `/view?d=` (Read-only natural document reader for encoded links)
+/// - `/legal` (Privacly Open-Source Liability Shield, Terms of Service & Zero-Tracking Notice)
 class PrivaclyApp extends StatelessWidget {
   final String? initialRoute;
 
@@ -25,7 +28,7 @@ class PrivaclyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Privacly — Instant App Privacy Policy & Terms Generator',
+      title: 'Privacly — App Privacy Policy & Terms Generator & Host',
       debugShowCheckedModeBanner: false,
       theme: ClayTheme.light(),
       initialRoute: initialRoute,
@@ -43,6 +46,19 @@ class PrivaclyApp extends StatelessWidget {
         ? uri.path.substring(0, uri.path.length - 1)
         : uri.path;
 
+    // 1. Public Hosted Policy Route: `/p/<slug-id>`
+    if (normalizedPath.startsWith('/p/')) {
+      final slugId = normalizedPath.substring(3).trim();
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => ChangeNotifierProvider<ViewerViewModel>(
+          create: (_) => ViewerViewModel(slugId: slugId),
+          child: const PolicyViewerScreen(),
+        ),
+      );
+    }
+
+    // 2. Read-only Encoded Document Route: `/view?d=...`
     if (normalizedPath == '/view') {
       final payload = uri.queryParameters['d'];
       return MaterialPageRoute<void>(
@@ -51,6 +67,14 @@ class PrivaclyApp extends StatelessWidget {
           create: (_) => ViewerViewModel(rawPayload: payload),
           child: const PolicyViewerScreen(),
         ),
+      );
+    }
+
+    // 3. Privacly Platform Legal Shield & Terms Route: `/legal`
+    if (normalizedPath == '/legal') {
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const PrivaclyLegalScreen(),
       );
     }
 

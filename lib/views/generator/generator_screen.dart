@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/clay_theme.dart';
 import '../../viewmodels/generator_viewmodel.dart';
+import 'widgets/auth_projects_modal.dart';
 import 'widgets/clay_card.dart';
 import 'widgets/configurator_pane.dart';
 import 'widgets/export_dock.dart';
@@ -52,13 +53,14 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: LayoutBuilder(
                           builder: (context, constraints) {
-                            final showTagline = constraints.maxWidth >= 680;
-                            final showResetLabel = constraints.maxWidth >= 460;
+                            final showTagline = constraints.maxWidth >= 760;
+                            final showFullLabels = constraints.maxWidth >= 560;
+                            final isUltraCompact = constraints.maxWidth < 380;
 
                             return Row(
                               children: [
-                                const PrivaclyLogoMark(size: 40),
-                                const SizedBox(width: 12),
+                                PrivaclyLogoMark(size: isUltraCompact ? 34 : 40),
+                                SizedBox(width: isUltraCompact ? 8 : 12),
                                 const Text(
                                   'Privacly',
                                   style: TextStyle(
@@ -77,7 +79,7 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: const Text(
-                                      'Zero-Backend Legal Host',
+                                      'Free Open-Source Policy Host',
                                       style: TextStyle(
                                         color: ClayColors.primaryDeep,
                                         fontSize: ClayDimensions.fontSm,
@@ -87,15 +89,40 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                                   ),
                                 ],
                                 const Spacer(),
-                                ClayButton.neutral(
-                                  label: showResetLabel ? 'Reset Draft' : 'Reset',
-                                  icon: Icons.refresh_rounded,
-                                  size: ClayButtonSize.compact,
-                                  onPressed: () {
-                                    vm.resetDraft();
-                                    ClayToast.show(context, 'Reset to a fresh draft.');
-                                  },
+                                if (showTagline) ...[
+                                  ClayButton.neutral(
+                                    label: 'Legal Shield',
+                                    icon: Icons.gavel_rounded,
+                                    size: ClayButtonSize.compact,
+                                    onPressed: () => Navigator.of(context).pushNamed('/legal'),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Flexible(
+                                  child: ClayButton(
+                                    variant: vm.isSignedIn ? ClayButtonVariant.olive : ClayButtonVariant.primary,
+                                    label: vm.isSignedIn
+                                        ? (showFullLabels
+                                            ? 'Projects (${vm.hostedProjectCount}/${vm.maxProjects})'
+                                            : '${vm.hostedProjectCount}/${vm.maxProjects}')
+                                        : (showFullLabels ? 'Sign In (Google / GitHub)' : 'Login'),
+                                    icon: vm.isSignedIn ? Icons.folder_copy_rounded : Icons.login_rounded,
+                                    size: ClayButtonSize.compact,
+                                    onPressed: () => AuthProjectsDialogs.showAccountOrProjectsModal(context),
+                                  ),
                                 ),
+                                if (!isUltraCompact) ...[
+                                  const SizedBox(width: 8),
+                                  ClayButton.neutral(
+                                    label: showFullLabels ? 'Reset Draft' : 'Reset',
+                                    icon: Icons.refresh_rounded,
+                                    size: ClayButtonSize.compact,
+                                    onPressed: () {
+                                      vm.resetDraft();
+                                      ClayToast.show(context, 'Reset to a fresh draft.');
+                                    },
+                                  ),
+                                ],
                               ],
                             );
                           },

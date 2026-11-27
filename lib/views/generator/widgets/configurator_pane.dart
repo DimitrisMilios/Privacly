@@ -5,8 +5,10 @@ import '../../../core/constants/legal_clauses.dart';
 import '../../../core/theme/clay_decorations.dart';
 import '../../../core/theme/clay_theme.dart';
 import '../../../models/policy_config.dart';
+import '../../../models/policy_template_style.dart';
 import '../../../models/sdk_item.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
+import '../../viewer/policy_viewer_screen.dart';
 import 'clay_card.dart';
 import 'clay_chip.dart';
 
@@ -28,6 +30,9 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
   late final TextEditingController _effectiveDateCtrl;
   late final TextEditingController _customClauseCtrl;
   late final TextEditingController _sdkSearchCtrl;
+  late final TextEditingController _logoUrlCtrl;
+  late final TextEditingController _headerTaglineCtrl;
+  late final TextEditingController _footerNoteCtrl;
 
   // Inline "Add Custom SDK" form controllers.
   bool _showCustomSdkForm = false;
@@ -49,6 +54,9 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
     _effectiveDateCtrl = TextEditingController(text: vm.config.effectiveDate);
     _customClauseCtrl = TextEditingController(text: vm.config.customClause);
     _sdkSearchCtrl = TextEditingController(text: vm.sdkSearchQuery);
+    _logoUrlCtrl = TextEditingController(text: vm.templateStyle.logoUrl);
+    _headerTaglineCtrl = TextEditingController(text: vm.templateStyle.headerTagline);
+    _footerNoteCtrl = TextEditingController(text: vm.templateStyle.footerNote);
     _customSdkNameCtrl = TextEditingController();
     _customSdkUrlCtrl = TextEditingController();
     _customSdkSnippetCtrl = TextEditingController();
@@ -65,6 +73,9 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
     _effectiveDateCtrl.text = vm.config.effectiveDate;
     _customClauseCtrl.text = vm.config.customClause;
     _sdkSearchCtrl.text = vm.sdkSearchQuery;
+    _logoUrlCtrl.text = vm.templateStyle.logoUrl;
+    _headerTaglineCtrl.text = vm.templateStyle.headerTagline;
+    _footerNoteCtrl.text = vm.templateStyle.footerNote;
   }
 
   @override
@@ -76,6 +87,9 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
     _effectiveDateCtrl.dispose();
     _customClauseCtrl.dispose();
     _sdkSearchCtrl.dispose();
+    _logoUrlCtrl.dispose();
+    _headerTaglineCtrl.dispose();
+    _footerNoteCtrl.dispose();
     _customSdkNameCtrl.dispose();
     _customSdkUrlCtrl.dispose();
     _customSdkSnippetCtrl.dispose();
@@ -491,6 +505,98 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
                 minLines: 3,
                 maxLines: 6,
                 onChanged: vm.setCustomClause,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ClayDimensions.spacingXl),
+
+        // 7. Hosted Public Page Template Design (Natural Non-Claymorphism Styling)
+        ClayCard(
+          title: 'Hosted Page Template & Branding',
+          subtitle: 'Clean, natural HTML style for /p/<slug> (zero Claymorphism, zero Privacly branding)',
+          icon: Icons.palette_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ClayLabel('Page Theme Mode'),
+              ClaySegmented<PolicyThemeMode>(
+                expand: true,
+                puckColor: ClayColors.primary,
+                selected: vm.templateStyle.themeMode,
+                onChanged: vm.setTemplateThemeMode,
+                segments: [
+                  for (final mode in PolicyThemeMode.values)
+                    ClaySegment(value: mode, label: mode.label),
+                ],
+              ),
+              const SizedBox(height: ClayDimensions.spacingLg),
+              const ClayLabel('Typography Style'),
+              ClaySegmented<PolicyFontFamily>(
+                expand: true,
+                puckColor: ClayColors.primary,
+                selected: vm.templateStyle.fontFamily,
+                onChanged: vm.setTemplateFontFamily,
+                segments: [
+                  for (final f in PolicyFontFamily.values)
+                    ClaySegment(value: f, label: f.label),
+                ],
+              ),
+              const SizedBox(height: ClayDimensions.spacingLg),
+              const ClayLabel('Document Container Layout'),
+              ClaySegmented<PolicyLayoutStyle>(
+                expand: true,
+                puckColor: ClayColors.primary,
+                selected: vm.templateStyle.layoutStyle,
+                onChanged: vm.setTemplateLayoutStyle,
+                segments: [
+                  for (final l in PolicyLayoutStyle.values)
+                    ClaySegment(value: l, label: l.label),
+                ],
+              ),
+              const SizedBox(height: ClayDimensions.spacingLg),
+              const ClayLabel('Brand Accent Color'),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final preset in PolicyTemplateStyle.accentPresets)
+                    ClayChip(
+                      label: preset.label,
+                      selected: PolicyTemplateStyle.normalizeHex(vm.templateStyle.accentHex) == preset.hex,
+                      leadingDotColor: NaturalDocumentPalette.parseHexColor(preset.hex),
+                      onTap: () => vm.setTemplateAccentHex(preset.hex),
+                    ),
+                ],
+              ),
+              const SizedBox(height: ClayDimensions.spacingLg),
+              ClayToggle(
+                value: vm.templateStyle.showTableOfContents,
+                label: 'Show Table of Contents',
+                subtitle: 'Adds quick-jump section links at the top of your public policy page',
+                onChanged: vm.setTemplateShowToc,
+              ),
+              const SizedBox(height: 12),
+              ClayField(
+                controller: _logoUrlCtrl,
+                label: 'App Icon / Logo URL (Optional)',
+                hint: 'https://myapp.com/icon.png',
+                keyboardType: TextInputType.url,
+                onChanged: vm.setTemplateLogoUrl,
+              ),
+              const SizedBox(height: 12),
+              ClayField(
+                controller: _headerTaglineCtrl,
+                label: 'Header Subtitle / Tagline (Optional)',
+                hint: 'Official Legal Documentation & Privacy Center',
+                onChanged: vm.setTemplateHeaderTagline,
+              ),
+              const SizedBox(height: 12),
+              ClayField(
+                controller: _footerNoteCtrl,
+                label: 'Custom Footer / Copyright Line (Optional)',
+                hint: '© 2026 Indie Studio LLC · Registered in Delaware, USA',
+                onChanged: vm.setTemplateFooterNote,
               ),
             ],
           ),

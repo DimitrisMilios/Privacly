@@ -5,6 +5,7 @@ import '../../../core/constants/legal_clauses.dart';
 import '../../../core/theme/clay_decorations.dart';
 import '../../../core/theme/clay_theme.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
+import '../../viewer/policy_viewer_screen.dart';
 import 'clay_card.dart';
 
 /// Right-hand live preview pane supporting Rendered, Markdown, and Raw HTML modes.
@@ -119,15 +120,25 @@ class PreviewPane extends StatelessWidget {
 
           Container(height: 1.5, color: ClayColors.canvasDeep.withValues(alpha: 0.7)),
 
-          // Live preview content area
+          // Live preview content area: renders the exact natural non-claymorphism template
           Expanded(
             child: switch (vm.previewFormat) {
-              PreviewFormat.rendered => SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(28, 24, 28, 130),
-                  child: LegalDocumentView(
-                    document: vm.activeRenderedDoc,
-                    onOpenLink: vm.openExternalUrl,
-                  ),
+              PreviewFormat.rendered => Builder(
+                  builder: (context) {
+                    final palette = NaturalDocumentPalette.resolve(context, vm.templateStyle);
+                    return Container(
+                      color: palette.pageBackground,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 130),
+                        child: NaturalLegalDocumentSurface(
+                          config: vm.config,
+                          document: vm.activeRenderedDoc,
+                          palette: palette,
+                          onOpenLink: vm.openExternalUrl,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               PreviewFormat.markdown => _SourceCodePreview(code: vm.markdownOutput),
               PreviewFormat.html => _SourceCodePreview(code: vm.htmlOutput),

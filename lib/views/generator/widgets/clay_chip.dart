@@ -11,6 +11,7 @@ class ClayChip extends StatelessWidget {
   final String label;
   final String? tag;
   final IconData? icon;
+  final Color? leadingDotColor;
   final bool selected;
   final bool useOliveAccent;
   final VoidCallback? onTap;
@@ -21,6 +22,7 @@ class ClayChip extends StatelessWidget {
     required this.label,
     this.tag,
     this.icon,
+    this.leadingDotColor,
     this.selected = false,
     this.useOliveAccent = false,
     this.onTap,
@@ -77,7 +79,18 @@ class ClayChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (selected) ...[
+                if (leadingDotColor != null) ...[
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: leadingDotColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                ] else if (selected) ...[
                   Icon(Icons.check_rounded, size: 15, color: fg),
                   const SizedBox(width: 6),
                 ] else if (icon != null) ...[

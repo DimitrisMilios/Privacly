@@ -3,11 +3,30 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/clay_theme.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
+import 'auth_projects_modal.dart';
 import 'clay_card.dart';
 
 /// Floating clay action dock at the bottom of the Generator Studio.
 class ExportDock extends StatelessWidget {
   const ExportDock({super.key});
+
+  Future<void> _handlePublishOrCopyLink(BuildContext context) async {
+    final vm = context.read<GeneratorViewModel>();
+    final result = await vm.publishOrUpdateHostedPolicy();
+    if (!context.mounted) return;
+
+    if (result.requiresAuth) {
+      ClayToast.show(context, result.message);
+      await AuthProjectsDialogs.showSignInModal(context);
+      return;
+    }
+    if (result.requiresLegalConsent) {
+      ClayToast.show(context, result.message);
+      await AuthProjectsDialogs.showLegalConsentModal(context);
+      return;
+    }
+    ClayToast.show(context, result.message, error: !result.success);
+  }
 
   Future<void> _runAsync(BuildContext context, Future<ExportActionResult> Function() action) async {
     final result = await action();
@@ -23,7 +42,7 @@ class ExportDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<GeneratorViewModel>();
-    final compactUrl = vm.isUrlCompact;
+    final activeProject = vm.activeHostedProject;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -37,35 +56,46 @@ class ExportDock extends StatelessWidget {
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 760;
 
-                final urlBadge = Tooltip(
+                final statusBadge = Tooltip(
                   message: vm.hostedUrl,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: compactUrl ? ClayColors.sageSoft : ClayColors.amberSoft,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          compactUrl ? Icons.bolt_rounded : Icons.warning_amber_rounded,
-                          size: 15,
-                          color: compactUrl ? ClayColors.sageDeep : ClayColors.olive,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '${vm.hostedUrlLength} chars · Zero-Backend',
-                          style: TextStyle(
-                            color: compactUrl ? ClayColors.sageDeep : ClayColors.olive,
-                            fontSize: ClayDimensions.fontSm,
-                            fontWeight: FontWeight.w800,
+                  child: GestureDetector(
+                    onTap: () => AuthProjectsDialogs.showAccountOrProjectsModal(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: activeProject != null ? ClayColors.sageSoft : ClayColors.primarySoft,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            activeProject != null ? Icons.cloud_done_rounded : Icons.lock_outline_rounded,
+                            size: 15,
+                            color: activeProject != null ? ClayColors.sageDeep : ClayColors.primaryDeep,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Text(
+                            activeProject != null
+                                ? '/p/${activeProject.slugId} (Slot ${activeProject.slotIndex}/${vm.maxProjects})'
+                                : (vm.isSignedIn
+                                    ? '${vm.hostedProjectCount}/${vm.maxProjects} Hosted Slots Used'
+                                    : 'Login Required to Host (Max 5 Free)'),
+                            style: TextStyle(
+                              color: activeProject != null ? ClayColors.sageDeep : ClayColors.primaryDeep,
+                              fontSize: ClayDimensions.fontSm,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
+
+                final primaryLabel = activeProject != null
+                    ? (isCompact ? 'Update /p/ Link' : 'Update & Copy /p/ Link')
+                    : (isCompact ? 'Host /p/ Link' : 'Publish & Copy /p/ Link');
 
                 return Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -73,21 +103,21 @@ class ExportDock extends StatelessWidget {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    if (!isCompact) urlBadge,
+                    if (!isCompact) statusBadge,
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         ClayButton.primary(
-                          label: isCompact ? 'Copy Link' : 'Copy Hosted Link',
-                          icon: Icons.link_rounded,
+                          label: primaryLabel,
+                          icon: activeProject != null ? Icons.cloud_upload_rounded : Icons.link_rounded,
                           ripple: true,
                           size: isCompact ? ClayButtonSize.compact : ClayButtonSize.regular,
-                          onPressed: () => _runAsync(context, vm.copyHostedLink),
+                          onPressed: vm.isPublishing ? null : () => _handlePublishOrCopyLink(context),
                         ),
                         ClayButton.olive(
-                          label: isCompact ? 'Open' : 'Open /view',
+                          label: isCompact ? 'Preview' : 'Open Public Page',
                           icon: Icons.open_in_new_rounded,
                           size: isCompact ? ClayButtonSize.compact : ClayButtonSize.regular,
                           onPressed: () => _runSync(context, vm.openHostedPreview),
