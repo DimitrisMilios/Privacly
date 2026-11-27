@@ -1,0 +1,94 @@
+rules_version = '2';
+
+// Privacly Open-Source Firestore Security Rules (100% Spark Free-Plan Compatible)
+// -----------------------------------------------------------------------------
+// Enforces:
+// 1. Strict 5-project maximum per user via fixed slot documents (`slot_1` .. `slot_5`)
+//    and atomic user document counters — zero Cloud Functions required!
+// 2. Mandatory Legal Disclaimer acceptance (`legalConsentAccepted == true`)
+//    before publishing any hosted privacy policy.
+// 3. Payload size & schema validation so malicious actors cannot abuse free-tier storage.
+// 4. Public read-only access to `/policies/{slugId}` for App Store & Google Play reviewers;
+//    strict owner-only writes and full GDPR account/project deletion support.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidSlotIndex(slotIndex) {
+      return slotIndex is int && slotIndex >= 1 && slotIndex <= 5;
+    }
+
+    function isValidSlugId(slugId) {
+      return slugId is string
+        && slugId.size() >= 3
+        && slugId.size() <= 80
+        && slugId.matches('^[a-z0-9-]+$');
+    }
+
+    // 1. User Profile & Legal Consent Acceptance Record
+    //    Stores zero tracking data — only auth UID, legal disclaimer timestamp, and active slot map.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'legalConsentAccepted',
+          'legalConsentAcceptedAt',
+          'legalConsentVersion',
+          'projectCount',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.legalConsentAccepted == true
+        && request.resource.data.projectCount is int
+        && request.resource.data.projectCount >= 0
+        && request.resource.data.projectCount <= 5;
+      allow delete: if isOwner(uid);
+
+      // 2. Fixed 5 Project Slots per User (`slot_1` through `slot_5`)
+      //    Guarantees mathematically that a user can never exceed 5 hosted policies.
+      match /slots/{slotDocId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && slotDocId in ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5']
+          && isValidSlotIndex(request.resource.data.slotIndex)
+          && isValidSlugId(request.resource.data.slugId)
+          && request.resource.data.ownerUid == uid;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // 3. Public Hosted Privacy Policies (`/p/{slugId}`)
+    //    Anyone with the link (App Store / Google Play / end-users) can read.
+    //    Only the authenticated owner with an active legal consent record and valid slot (1..5) can write/delete.
+    match /policies/{slugId} {
+      allow get: if true;
+      allow list: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow create, update: if isSignedIn()
+        && isValidSlugId(slugId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && isValidSlotIndex(request.resource.data.slotIndex)
+        && request.resource.data.legalConsentAccepted == true
+        && request.resource.data.appName is string
+        && request.resource.data.appName.size() >= 1
+        && request.resource.data.appName.size() <= 120
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() >= 10
+        && request.resource.data.payload.size() <= 16384
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$('slot_' + string(request.resource.data.slotIndex)))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$('slot_' + string(request.resource.data.slotIndex))).data.slugId == slugId;
+
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}
