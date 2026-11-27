@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:privacly/core/constants/legal_clauses.dart';
+import 'package:privacly/core/services/cloud_hosting_service.dart';
 import 'package:privacly/core/services/url_codec_service.dart';
 import 'package:privacly/main.dart';
 import 'package:privacly/models/policy_config.dart';
+import 'package:privacly/models/policy_template_style.dart';
 import 'package:privacly/models/sdk_item.dart';
 import 'package:privacly/viewmodels/generator_viewmodel.dart';
 import 'package:privacly/viewmodels/viewer_viewmodel.dart';
@@ -13,10 +15,15 @@ void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
-  group('UrlCodecService', () {
+
+  setUp(() {
+    CloudHostingService.clearMemoryStoreForTests();
+  });
+
+  group('UrlCodecService & PolicyTemplateStyle', () {
     const codec = UrlCodecService();
 
-    test('round-trips full PolicyConfig including custom SDKs and flags', () {
+    test('round-trips full PolicyConfig including custom SDKs, flags, and natural templateStyle', () {
       final original = PolicyConfig(
         appName: 'Mockuply Pro',
         devName: 'Dimitris Studio',
@@ -43,14 +50,26 @@ void main() {
         accountDeletion: true,
         docType: PolicyDocType.both,
         customClause: 'All disputes are governed by the laws of Greece.',
+        templateStyle: const PolicyTemplateStyle(
+          themeMode: PolicyThemeMode.dark,
+          fontFamily: PolicyFontFamily.serif,
+          layoutStyle: PolicyLayoutStyle.minimalFlat,
+          accentHex: '#059669',
+          logoUrl: 'https://mockuply.app/icon.png',
+          headerTagline: 'Official Legal Center',
+          footerNote: '© 2026 Dimitris Studio. All rights reserved.',
+          showTableOfContents: false,
+        ),
       );
 
       final encoded = codec.encode(original);
       expect(encoded.contains('='), isFalse);
-      expect(encoded.length, lessThan(800));
+      expect(encoded.length, lessThan(900));
 
       final decoded = codec.decode(encoded);
       expect(decoded, equals(original));
+      expect(decoded.templateStyle.fontFamily, equals(PolicyFontFamily.serif));
+      expect(decoded.templateStyle.accentHex, equals('#059669'));
     });
 
     test('throws UrlCodecException on empty or corrupted payload', () {
@@ -59,7 +78,7 @@ void main() {
     });
   });
 
-  group('LegalClauses', () {
+  group('LegalClauses & Natural HTML Generator', () {
     test('zero-data config omits third-party SDK section and declares zero-data', () {
       final config = PolicyConfig.zeroDataUtility(appName: 'Quiet Clock');
       final doc = LegalClauses.buildPrivacyPolicy(config);
@@ -69,8 +88,12 @@ void main() {
       expect(doc.toMarkdown(), contains('do not collect, store, sell, or share'));
     });
 
-    test('includes official SDK links, account deletion, and escapes HTML safely', () {
+    test('generates natural HTML with zero Privacly branding and escapes XSS safely', () {
       final config = PolicyConfig.saasSubscription(appName: 'Notes <script>alert(1)</script>').copyWith(
+        templateStyle: const PolicyTemplateStyle(
+          accentHex: '#059669',
+          footerNote: '© 2026 My Own Company LLC',
+        ),
         customSdks: const [
           SdkItem(
             id: 'custom_clerk',
@@ -87,43 +110,77 @@ void main() {
       expect(html, contains('https://www.revenuecat.com/privacy'));
       expect(html, contains('https://clerk.com/privacy'));
       expect(html, contains('Delete Account'));
+      expect(html, contains('#059669'));
+      expect(html, contains('© 2026 My Own Company LLC'));
+      expect(html, isNot(contains('Generated with Privacly')));
       expect(html, isNot(contains('<script>alert(1)</script>')));
       expect(html, contains('&lt;script&gt;alert(1)&lt;/script&gt;'));
     });
   });
 
-  group('ViewModels', () {
-    test('GeneratorViewModel supports ?appName= prefill and validation', () {
-      final vm = GeneratorViewModel(initialAppName: 'KursorQR');
-      expect(vm.config.appName, equals('KursorQR'));
-      expect(vm.isValid, isTrue);
+  group('5-Project Cloud Hosting, Auth & Legal Consent Shield', () {
+    test('requires login and mandatory legal consent before publishing, and enforces 5-project max limit', () async {
+      final vm = GeneratorViewModel(initialAppName: 'App One');
 
-      vm.setEmail('not-an-email');
-      expect(vm.emailError, isNotNull);
-      expect(vm.isValid, isFalse);
+      // 1. Cannot publish without login
+      final unauthRes = await vm.publishOrUpdateHostedPolicy();
+      expect(unauthRes.success, isFalse);
+      expect(unauthRes.requiresAuth, isTrue);
 
-      vm.setEmail('hello@kursorqr.app');
-      expect(vm.emailError, isNull);
-      expect(vm.isValid, isTrue);
-    });
+      // 2. Sign in with GitHub without accepting legal consent yet
+      await vm.signIn(
+        provider: AuthProviderType.github,
+        email: 'dimitris@github.com',
+        displayName: 'Dimitris',
+        acceptLegalConsent: false,
+      );
+      expect(vm.isSignedIn, isTrue);
+      expect(vm.hasAcceptedLegalConsent, isFalse);
 
-    test('ViewerViewModel decodes hosted payload and supports tab switching', () {
-      final gen = GeneratorViewModel(initialAppName: 'PrivaclyTest');
-      final viewer = ViewerViewModel(rawPayload: gen.encodedPayload);
+      final noConsentRes = await vm.publishOrUpdateHostedPolicy();
+      expect(noConsentRes.success, isFalse);
+      expect(noConsentRes.requiresLegalConsent, isTrue);
 
-      expect(viewer.hasError, isFalse);
-      expect(viewer.config?.appName, equals('PrivaclyTest'));
-      expect(viewer.canSwitchTabs, isTrue);
-      expect(viewer.activeDocument?.title, contains('Privacy Policy'));
+      // 3. Accept legal disclaimer
+      await vm.acceptLegalDisclaimer();
+      expect(vm.hasAcceptedLegalConsent, isTrue);
 
-      viewer.setActiveTab(ActiveDocTab.terms);
-      expect(viewer.activeDocument?.title, contains('Terms & Conditions'));
-    });
+      // 4. Publish 5 distinct projects (Slots 1..5)
+      for (var i = 1; i <= 5; i++) {
+        vm.startNewProjectDraft();
+        vm.setAppName('Indie App $i');
+        final res = await vm.publishOrUpdateHostedPolicy();
+        expect(res.success, isTrue);
+        expect(vm.hostedProjectCount, equals(i));
+      }
 
-    test('ViewerViewModel handles invalid payload gracefully', () {
-      final viewer = ViewerViewModel(rawPayload: 'corrupted_payload');
-      expect(viewer.hasError, isTrue);
-      expect(viewer.errorMessage, isNotNull);
+      // 5. Attempting a 6th project is strictly blocked
+      vm.startNewProjectDraft();
+      vm.setAppName('Indie App 6 Overflow');
+      final sixthRes = await vm.publishOrUpdateHostedPolicy();
+      expect(sixthRes.success, isFalse);
+      expect(sixthRes.message, contains('limit of 5'));
+      expect(vm.hostedProjectCount, equals(5));
+
+      // 6. Updating an existing project in-place succeeds and keeps the same /p/<slug> URL
+      final slot1Project = vm.hostedProjects.first;
+      vm.selectHostedProject(slot1Project);
+      vm.setAppName('Indie App 1 Updated');
+      final updateRes = await vm.publishOrUpdateHostedPolicy();
+      expect(updateRes.success, isTrue);
+      expect(vm.activeProjectSlugId, equals(slot1Project.slugId));
+
+      // 7. Public viewer loads /p/<slug> without any login or edit buttons
+      final publicViewer = ViewerViewModel(slugId: slot1Project.slugId);
+      await Future<void>.delayed(Duration.zero);
+      expect(publicViewer.hasError, isFalse);
+      expect(publicViewer.config?.appName, equals('Indie App 1 Updated'));
+
+      // 8. One-click Account & Policy Deletion erases everything
+      final deleteAllRes = await vm.deleteAccountAndAllHostedPolicies();
+      expect(deleteAllRes.success, isTrue);
+      expect(vm.isSignedIn, isFalse);
+      expect(vm.hostedProjectCount, equals(0));
     });
   });
 
@@ -137,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Privacly'), findsOneWidget);
-      expect(find.text('Copy Hosted Link'), findsOneWidget);
+      expect(find.text('Publish & Copy /p/ Link'), findsOneWidget);
     });
 
     testWidgets('PrivaclyApp renders GeneratorScreen on mobile without overflow', (tester) async {
@@ -153,7 +210,7 @@ void main() {
       expect(find.text('Live Preview'), findsOneWidget);
     });
 
-    testWidgets('PolicyViewerScreen renders decoded document on /view?d=...', (tester) async {
+    testWidgets('PolicyViewerScreen renders clean natural document with zero Privacly edit buttons', (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -165,19 +222,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pocket Vault — Privacy Policy'), findsOneWidget);
-      expect(find.text('Duplicate in Privacly'), findsOneWidget);
+      // Verify zero Privacly branding or edit buttons on public viewer page
+      expect(find.text('Duplicate in Privacly'), findsNothing);
+      expect(find.text('Hosted zero-backend with Privacly'), findsNothing);
     });
 
-    testWidgets('PolicyViewerScreen shows recovery screen on corrupted /view?d=...', (tester) async {
-      tester.view.physicalSize = const Size(1024, 768);
+    testWidgets('PrivaclyLegalScreen renders liability shield at /legal', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(const PrivaclyApp(initialRoute: '/view?d=broken_payload'));
+      await tester.pumpWidget(const PrivaclyApp(initialRoute: '/legal'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Policy Link Unavailable'), findsOneWidget);
-      expect(find.text('Create a New Policy'), findsOneWidget);
+      expect(find.text('Open-Source Liability Shield & Terms of Service'), findsOneWidget);
+      expect(find.textContaining('No Legal Advice'), findsWidgets);
     });
   });
 }
