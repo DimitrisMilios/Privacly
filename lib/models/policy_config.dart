@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'policy_template_style.dart';
 import 'sdk_item.dart';
 
 /// Which legal documents are generated and hosted in the link.
@@ -78,6 +79,7 @@ class PolicyConfig {
   final bool accountDeletion;
   final PolicyDocType docType;
   final String customClause;
+  final PolicyTemplateStyle templateStyle;
 
   const PolicyConfig({
     required this.appName,
@@ -96,6 +98,7 @@ class PolicyConfig {
     this.accountDeletion = false,
     this.docType = PolicyDocType.both,
     this.customClause = '',
+    this.templateStyle = const PolicyTemplateStyle(),
   });
 
   static String todayIso() {
@@ -207,6 +210,7 @@ class PolicyConfig {
     bool? accountDeletion,
     PolicyDocType? docType,
     String? customClause,
+    PolicyTemplateStyle? templateStyle,
   }) {
     return PolicyConfig(
       appName: appName ?? this.appName,
@@ -225,6 +229,7 @@ class PolicyConfig {
       accountDeletion: accountDeletion ?? this.accountDeletion,
       docType: docType ?? this.docType,
       customClause: customClause ?? this.customClause,
+      templateStyle: templateStyle ?? this.templateStyle,
     );
   }
 
@@ -239,6 +244,7 @@ class PolicyConfig {
     final sortedSdks = selectedSdkIds.toList()..sort();
     final sortedPerms = permissions.toList()..sort();
     final sortedPlatforms = platforms.map((e) => e.code).toList()..sort();
+    final styleJson = templateStyle.toCompactJson();
 
     return <String, dynamic>{
       'v': version,
@@ -255,6 +261,7 @@ class PolicyConfig {
       'f': flags,
       'dt': docType.code,
       if (customClause.trim().isNotEmpty) 'cc': customClause.trim(),
+      if (styleJson.isNotEmpty) 'ts': styleJson,
     };
   }
 
@@ -271,6 +278,7 @@ class PolicyConfig {
         if (rawCustom[i] is Map<String, dynamic>) SdkItem.fromCompactJson(rawCustom[i] as Map<String, dynamic>, index: i),
     ];
     final rawPerms = (json['pr'] as List<dynamic>? ?? const <dynamic>[]).map((e) => e.toString()).toSet();
+    final rawStyle = json['ts'];
 
     return PolicyConfig(
       appName: (json['a'] as String? ?? 'Application').trim(),
@@ -289,6 +297,9 @@ class PolicyConfig {
       accountDeletion: (flags & (1 << 3)) != 0,
       docType: PolicyDocType.fromCode(json['dt'] as String?),
       customClause: (json['cc'] as String? ?? '').trim(),
+      templateStyle: rawStyle is Map<String, dynamic>
+          ? PolicyTemplateStyle.fromCompactJson(rawStyle)
+          : const PolicyTemplateStyle(),
     );
   }
 
@@ -311,7 +322,8 @@ class PolicyConfig {
         other.coppa == coppa &&
         other.accountDeletion == accountDeletion &&
         other.docType == docType &&
-        other.customClause == customClause;
+        other.customClause == customClause &&
+        other.templateStyle == templateStyle;
   }
 
   @override
@@ -332,5 +344,6 @@ class PolicyConfig {
         accountDeletion,
         docType,
         customClause,
+        templateStyle,
       );
 }

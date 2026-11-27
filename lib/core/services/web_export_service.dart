@@ -42,4 +42,14 @@ class WebExportService {
   void clearDraft() {
     platform.removeLocalStorage(draftStorageKey);
   }
+
+  void saveCustomKey(String key, String value) {
+    platform.saveLocalStorage(key, value);
+  }
+
+  String? readCustomKey(String key) => platform.readLocalStorage(key);
+
+  void removeCustomKey(String key) {
+    platform.removeLocalStorage(key);
+  }
 }
