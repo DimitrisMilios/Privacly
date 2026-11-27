@@ -1,4 +1,5 @@
 import '../../models/policy_config.dart';
+import '../../models/policy_template_style.dart';
 import '../../models/sdk_item.dart';
 
 /// A structured clickable reference link inside a legal section.
@@ -752,9 +753,20 @@ class LegalClauses {
     };
   }
 
-  /// Generates a complete, clean, self-contained HTML file ready to upload to any static host.
+  /// Generates a complete, clean, natural, self-contained HTML file ready to upload to any static host.
+  ///
+  /// Uses the developer's customized [PolicyTemplateStyle] (typography, accent color,
+  /// light/dark theme, optional logo & custom footer note) with ZERO Claymorphism and
+  /// ZERO Privacly branding.
   static String buildStandaloneHtml(PolicyConfig config) {
     final app = _displayApp(config);
+    final dev = _displayDev(config);
+    final style = config.templateStyle;
+    final accent = PolicyTemplateStyle.normalizeHex(style.accentHex);
+    final isDark = style.themeMode == PolicyThemeMode.dark;
+    final isSystem = style.themeMode == PolicyThemeMode.system;
+    final isFlat = style.layoutStyle == PolicyLayoutStyle.minimalFlat;
+
     final pageTitle = switch (config.docType) {
       PolicyDocType.privacyPolicy => '$app — Privacy Policy',
       PolicyDocType.termsAndConditions => '$app — Terms & Conditions',
@@ -762,6 +774,19 @@ class LegalClauses {
     };
 
     final bodyBuffer = StringBuffer();
+    if (style.logoUrl.trim().isNotEmpty || style.headerTagline.trim().isNotEmpty) {
+      bodyBuffer.writeln('  <div class="brand-banner">');
+      if (style.logoUrl.trim().isNotEmpty) {
+        bodyBuffer.writeln(
+          '    <img class="brand-logo" src="${escapeHtml(style.logoUrl.trim())}" alt="${escapeHtml(app)} logo">',
+        );
+      }
+      if (style.headerTagline.trim().isNotEmpty) {
+        bodyBuffer.writeln('    <p class="brand-tagline">${escapeHtml(style.headerTagline.trim())}</p>');
+      }
+      bodyBuffer.writeln('  </div>');
+    }
+
     if (config.docType == PolicyDocType.privacyPolicy || config.docType == PolicyDocType.both) {
       bodyBuffer.writeln(buildPrivacyPolicy(config).toHtmlFragment());
     }
@@ -772,6 +797,22 @@ class LegalClauses {
       bodyBuffer.writeln(buildTermsAndConditions(config).toHtmlFragment());
     }
 
+    final footerText = style.footerNote.trim().isNotEmpty
+        ? escapeHtml(style.footerNote.trim())
+        : '&copy; ${DateTime.now().year} ${escapeHtml(dev)}. All rights reserved.';
+
+    final bgLight = isFlat ? '#FFFFFF' : '#F8FAFC';
+    const surfaceLight = '#FFFFFF';
+    const inkLight = '#0F172A';
+    const mutedLight = '#475569';
+    const borderLight = '#E2E8F0';
+
+    final bgDark = isFlat ? '#0B0F19' : '#090D16';
+    const surfaceDark = '#111827';
+    const inkDark = '#F8FAFC';
+    const mutedDark = '#94A3B8';
+    const borderDark = '#1E293B';
+
     return '''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -780,62 +821,92 @@ class LegalClauses {
   <title>${escapeHtml(pageTitle)}</title>
   <style>
     :root {
-      --bg: #E9F0FA;
-      --surface: #FFFBF7;
-      --primary: #4D688C;
-      --ink: #282B2B;
-      --muted: #59584A;
-      --border: #DCE6F5;
+      --bg: ${isDark ? bgDark : bgLight};
+      --surface: ${isDark ? surfaceDark : surfaceLight};
+      --primary: $accent;
+      --ink: ${isDark ? inkDark : inkLight};
+      --muted: ${isDark ? mutedDark : mutedLight};
+      --border: ${isDark ? borderDark : borderLight};
     }
+${isSystem ? '''
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: $bgDark;
+        --surface: $surfaceDark;
+        --ink: $inkDark;
+        --muted: $mutedDark;
+        --border: $borderDark;
+      }
+    }''' : ''}
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 32px 16px 64px;
+      padding: ${isFlat ? '24px 16px 56px' : '40px 16px 72px'};
       background: var(--bg);
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Nunito, Helvetica, Arial, sans-serif;
-      line-height: 1.65;
+      font-family: ${style.fontFamily.cssStack};
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
     }
     main {
-      max-width: 820px;
+      max-width: 780px;
       margin: 0 auto;
       background: var(--surface);
-      border-radius: 28px;
-      padding: 40px clamp(20px, 5vw, 48px);
-      box-shadow: 0 18px 42px rgba(51, 72, 102, 0.14);
+      ${isFlat ? 'padding: 16px 8px;' : 'border: 1px solid var(--border); border-radius: 12px; padding: 44px clamp(20px, 5vw, 52px); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);'}
+    }
+    .brand-banner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .brand-tagline {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+      font-weight: 500;
     }
     .doc-header {
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 18px;
-      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 30px;
     }
     h1 {
       margin: 0 0 8px;
-      font-size: clamp(1.6rem, 3.2vw, 2.1rem);
-      color: var(--primary);
+      font-size: clamp(1.65rem, 3.2vw, 2.15rem);
+      color: var(--ink);
       letter-spacing: -0.02em;
+      line-height: 1.25;
     }
     .doc-meta {
       margin: 0;
       font-size: 0.92rem;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 500;
     }
-    section { margin-bottom: 26px; }
+    section { margin-bottom: 28px; }
     h2 {
       margin: 0 0 10px;
-      font-size: 1.15rem;
+      font-size: 1.18rem;
       color: var(--ink);
+      letter-spacing: -0.01em;
     }
     p { margin: 0 0 12px; color: var(--ink); }
     ul { margin: 0 0 12px; padding-left: 22px; }
     li { margin-bottom: 8px; }
-    a { color: var(--primary); font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(77, 104, 140, 0.35); }
-    a:hover { border-bottom-color: var(--primary); }
-    .doc-divider { border: 0; border-top: 2px solid var(--border); margin: 40px 0; }
+    a { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .doc-divider { border: 0; border-top: 1px solid var(--border); margin: 44px 0; }
     footer {
-      max-width: 820px;
-      margin: 24px auto 0;
+      max-width: 780px;
+      margin: 28px auto 0;
+      padding-top: 16px;
       text-align: center;
       font-size: 0.85rem;
       color: var(--muted);
@@ -846,7 +917,7 @@ class LegalClauses {
   <main>
 ${bodyBuffer.toString().trimRight()}
   </main>
-  <footer>Generated with Privacly &middot; Zero-backend legal documentation for indie developers.</footer>
+  <footer>$footerText</footer>
 </body>
 </html>
 ''';
