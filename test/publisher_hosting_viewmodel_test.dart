@@ -128,7 +128,20 @@ void main() {
       expect(shell.hasUnsavedChanges, isFalse);
       expect(hosting.activeProjectSlugId, equals(slot1.slugId));
 
-      // 7. Public viewer reads the updated Hosted Policy by Policy Slug.
+      // 7. Deleting slot 2 via ViewModel frees slot 2 for immediate reuse.
+      final slot2 = hosting.hostedProjects.firstWhere((p) => p.slotIndex == 2);
+      final deleteRes = await hosting.deleteHostedProject(slot2.slugId);
+      expect(deleteRes.success, isTrue);
+      expect(hosting.hostedProjectCount, equals(4));
+
+      shell.startNewProjectDraft();
+      editor.setAppName('Reclaimed Slot 2 App');
+      final reclaimedRes = await shell.publishOrUpdateHostedPolicy();
+      expect(reclaimedRes.success, isTrue);
+      expect(hosting.activeHostedProject?.slotIndex, equals(2));
+      expect(hosting.hostedProjectCount, equals(5));
+
+      // 8. Public viewer reads the updated Hosted Policy by Policy Slug.
       final viewer = ViewerViewModel(
         slugId: slot1.slugId,
         hostingService: hostingService,
@@ -137,7 +150,7 @@ void main() {
       expect(viewer.hasError, isFalse);
       expect(viewer.config?.appName, equals('Indie App 1 Updated'));
 
-      // 8. One-click Erasure wipes account and all slots.
+      // 9. One-click Erasure wipes account and all slots.
       final erased = await hosting.deleteAccountAndAllHostedPolicies();
       expect(erased.success, isTrue);
       expect(hosting.isSignedIn, isFalse);

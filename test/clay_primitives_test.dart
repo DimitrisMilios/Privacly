@@ -24,6 +24,7 @@ void main() {
       expect(normal.hover.inMilliseconds, lessThanOrEqualTo(100));
       expect(normal.toggle.inMilliseconds, lessThanOrEqualTo(100));
       expect(normal.dialog.inMilliseconds, lessThanOrEqualTo(100));
+      expect(normal.toastTransition.inMilliseconds, lessThanOrEqualTo(100));
 
       const reduced = ClayMotion(enabled: false);
       expect(reduced.press, equals(Duration.zero));

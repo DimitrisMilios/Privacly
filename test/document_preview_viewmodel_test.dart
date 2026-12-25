@@ -210,6 +210,14 @@ void main() {
       hosting.setActiveProjectSlug('quiet-s1ab2c');
       expect(preview.hostedUrl, equals('https://privacly.web.app/p/quiet-s1ab2c'));
       expect(codec.encodeCalls, equals(1));
+
+      // Verify openHostedPreview & openExternalUrl dispatch cleanly via WebExportService seam.
+      final openRes = preview.openHostedPreview();
+      expect(openRes.success, isTrue);
+      expect(export.lastOpenedUrl, equals('https://privacly.web.app/p/quiet-s1ab2c'));
+
+      preview.openExternalUrl('https://firebase.google.com/support/privacy');
+      expect(export.lastOpenedUrl, equals('https://firebase.google.com/support/privacy'));
     });
   });
 }

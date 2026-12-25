@@ -251,6 +251,13 @@ void main() {
       await tester.tap(find.text('HTML'));
       await tester.pumpAndSettle();
       expect(find.textContaining('<!DOCTYPE html>'), findsWidgets);
+
+      // Applying a Preset and clicking Reset Draft must sync controllers cleanly with zero build errors.
+      await tester.tap(find.text('Zero-Data Utility'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset Draft'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'My Indie App'), findsOneWidget);
     });
 
     testWidgets('PrivaclyApp renders mobile Studio and switches between Configure and Live Preview',
