@@ -77,6 +77,22 @@ service cloud.firestore {
         && getAfter(slotPath).data.ownerUid == request.auth.uid;
     }
 
+    function hasValidSlotFields(uid, slotDocId) {
+      let data = request.resource.data;
+      return slotDocId in ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5']
+        && data.keys().hasOnly([
+          'slotIndex',
+          'slugId',
+          'ownerUid',
+          'updatedAt'
+        ])
+        && isValidSlotIndex(data.slotIndex)
+        && slotDocId == 'slot_' + string(data.slotIndex)
+        && isValidSlugId(data.slugId)
+        && data.ownerUid == uid
+        && data.updatedAt is string;
+    }
+
     // 1. Publisher Profile & Liability Shield Consent Record (zero tracking data)
     match /users/{uid} {
       allow read: if isOwner(uid);
@@ -100,22 +116,23 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
 
       // 2. Fixed Five Hosting Slots (`slot_1` .. `slot_5`)
+      //    - `slugId` and `slotIndex` are immutable once claimed (prevents repointing
+      //      a slot to orphan >5 policies in `/policies/*`).
+      //    - Deleting a slot requires its linked `/policies/{slugId}` to be deleted
+      //      in the same atomic WriteBatch (or already absent).
       match /slots/{slotDocId} {
         allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && slotDocId in ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5']
-          && request.resource.data.keys().hasOnly([
-            'slotIndex',
-            'slugId',
-            'ownerUid',
-            'updatedAt'
-          ])
-          && isValidSlotIndex(request.resource.data.slotIndex)
-          && slotDocId == 'slot_' + string(request.resource.data.slotIndex)
-          && isValidSlugId(request.resource.data.slugId)
-          && request.resource.data.ownerUid == uid
-          && request.resource.data.updatedAt is string;
-        allow delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && hasValidSlotFields(uid, slotDocId);
+        allow update: if isOwner(uid)
+          && hasValidSlotFields(uid, slotDocId)
+          && request.resource.data.slugId == resource.data.slugId
+          && request.resource.data.slotIndex == resource.data.slotIndex;
+        allow delete: if isOwner(uid)
+          && (
+            resource == null
+            || !existsAfter(/databases/$(database)/documents/policies/$(resource.data.slugId))
+          );
       }
     }
 
