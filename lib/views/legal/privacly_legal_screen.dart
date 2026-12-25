@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/clay_theme.dart';
-import '../generator/widgets/clay_card.dart';
+import '../shared/clay/clay.dart';
 
 /// Privacly's own Legal Shield, Terms of Service, Zero-Tracking Privacy Policy,
 /// and DMCA / Abuse Takedown Notice (`/legal`).

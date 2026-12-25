@@ -6,7 +6,7 @@ import '../../../core/theme/clay_decorations.dart';
 import '../../../core/theme/clay_theme.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
 import '../../viewer/policy_viewer_screen.dart';
-import 'clay_card.dart';
+import '../../shared/clay/clay.dart';
 
 /// Right-hand live preview pane supporting Rendered, Markdown, and Raw HTML modes.
 class PreviewPane extends StatelessWidget {
@@ -17,12 +17,9 @@ class PreviewPane extends StatelessWidget {
     final vm = context.watch<GeneratorViewModel>();
 
     return Container(
-      decoration: const ClayDecoration(
+      decoration: const ClayDecoration.surface(
         color: ClayColors.clay,
         radius: ClayDimensions.radiusClayLg,
-        depth: ClayDimensions.clayDepth,
-        lift: ClayDimensions.clayLift,
-        shadowOpacity: 0.14,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,7 +161,6 @@ class _SourceCodePreview extends StatelessWidget {
         decoration: const ClayDecoration.well(
           color: ClayColors.claySoft,
           radius: ClayDimensions.radiusClay,
-          depth: 4.5,
         ),
         child: SingleChildScrollView(
           child: SelectableText(

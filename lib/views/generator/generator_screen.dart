@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/clay_theme.dart';
 import '../../viewmodels/generator_viewmodel.dart';
+import '../shared/clay/clay.dart';
 import 'widgets/auth_projects_modal.dart';
-import 'widgets/clay_card.dart';
 import 'widgets/configurator_pane.dart';
 import 'widgets/export_dock.dart';
 import 'widgets/preview_pane.dart';

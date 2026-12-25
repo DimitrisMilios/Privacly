@@ -6,7 +6,7 @@ import '../../../core/theme/clay_decorations.dart';
 import '../../../core/theme/clay_theme.dart';
 import '../../../models/hosted_project.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
-import 'clay_card.dart';
+import '../../shared/clay/clay.dart';
 
 /// Modal dialogs for Google / GitHub authentication, 5-Project Slot management,
 /// Mandatory Non-Liability Legal Consent, and 1-Click Account & Policy Erasure.
@@ -28,7 +28,7 @@ class AuthProjectsDialogs {
 
   /// Google / GitHub OAuth sign-in modal with built-in Non-Liability Legal Disclaimer checkbox.
   static Future<void> showSignInModal(BuildContext context) async {
-    await showDialog<void>(
+    await ClayDialog.show<void>(
       context: context,
       builder: (_) => ChangeNotifierProvider<GeneratorViewModel>.value(
         value: context.read<GeneratorViewModel>(),
@@ -39,7 +39,7 @@ class AuthProjectsDialogs {
 
   /// Mandatory Legal Disclaimer modal required before publishing any policy.
   static Future<void> showLegalConsentModal(BuildContext context) async {
-    await showDialog<void>(
+    await ClayDialog.show<void>(
       context: context,
       builder: (_) => ChangeNotifierProvider<GeneratorViewModel>.value(
         value: context.read<GeneratorViewModel>(),
@@ -50,7 +50,7 @@ class AuthProjectsDialogs {
 
   /// 5-Project Slot Manager (`slot_1` .. `slot_5`) & Account Security modal.
   static Future<void> showProjectsDashboardModal(BuildContext context) async {
-    await showDialog<void>(
+    await ClayDialog.show<void>(
       context: context,
       builder: (_) => ChangeNotifierProvider<GeneratorViewModel>.value(
         value: context.read<GeneratorViewModel>(),
@@ -184,7 +184,6 @@ class _SignInDialogState extends State<_SignInDialog> {
                   decoration: const ClayDecoration.well(
                     color: ClayColors.claySoft,
                     radius: ClayDimensions.radiusClaySm,
-                    depth: 4,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +349,6 @@ class _ProjectsDashboardDialog extends StatelessWidget {
                   decoration: const ClayDecoration.well(
                     color: ClayColors.claySoft,
                     radius: ClayDimensions.radiusClaySm,
-                    depth: 4,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -518,7 +516,7 @@ class _ProjectsDashboardDialog extends StatelessWidget {
                       onPressed: vm.isAuthBusy
                           ? null
                           : () async {
-                              final confirmed = await showDialog<bool>(
+                              final confirmed = await ClayDialog.show<bool>(
                                 context: context,
                                 builder: (ctx) => AlertDialog(
                                   backgroundColor: ClayColors.clay,

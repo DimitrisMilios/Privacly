@@ -9,8 +9,7 @@ import '../../../models/policy_template_style.dart';
 import '../../../models/sdk_item.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
 import '../../viewer/policy_viewer_screen.dart';
-import 'clay_card.dart';
-import 'clay_chip.dart';
+import '../../shared/clay/clay.dart';
 
 /// Left-hand scrollable clay configurator form.
 ///
@@ -324,7 +323,6 @@ class _ConfiguratorPaneState extends State<ConfiguratorPane> {
                   decoration: const ClayDecoration.well(
                     color: ClayColors.claySoft,
                     radius: ClayDimensions.radiusClay,
-                    depth: 4,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

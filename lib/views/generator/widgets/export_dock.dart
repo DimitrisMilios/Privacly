@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/clay_theme.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
+import '../../shared/clay/clay.dart';
 import 'auth_projects_modal.dart';
-import 'clay_card.dart';
 
 /// Floating clay action dock at the bottom of the Generator Studio.
 class ExportDock extends StatelessWidget {
@@ -128,7 +128,6 @@ class ExportDock extends StatelessWidget {
                         ClayButton.primary(
                           label: primaryLabel,
                           icon: activeProject != null ? Icons.cloud_upload_rounded : Icons.link_rounded,
-                          ripple: true,
                           busy: vm.isPublishing,
                           size: isCompact ? ClayButtonSize.compact : ClayButtonSize.regular,
                           onPressed: () => _handlePublishOrCopyLink(context),
