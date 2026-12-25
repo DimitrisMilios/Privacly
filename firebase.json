@@ -61,6 +61,10 @@
             "value": "DENY"
           },
           {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src https://firestore.googleapis.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+          },
+          {
             "key": "Cache-Control",
             "value": "public, max-age=60"
           }
