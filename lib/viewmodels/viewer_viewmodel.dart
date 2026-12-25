@@ -5,7 +5,7 @@ import '../core/services/cloud_hosting_service.dart';
 import '../core/services/url_codec_service.dart';
 import '../core/services/web_export_service.dart';
 import '../models/policy_config.dart';
-import 'generator_viewmodel.dart';
+import '../models/studio_types.dart';
 
 /// MVVM ViewModel for the standalone public policy reader (`/p/<slugId>` and `/view?d=...`).
 class ViewerViewModel extends ChangeNotifier {

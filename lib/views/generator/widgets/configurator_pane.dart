@@ -8,8 +8,8 @@ import '../../../models/policy_config.dart';
 import '../../../models/policy_template_style.dart';
 import '../../../models/sdk_item.dart';
 import '../../../viewmodels/generator_viewmodel.dart';
-import '../../viewer/policy_viewer_screen.dart';
 import '../../shared/clay/clay.dart';
+import '../../shared/document/natural_document_palette.dart';
 
 /// Left-hand scrollable clay configurator form.
 ///

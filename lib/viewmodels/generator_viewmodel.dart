@@ -10,46 +10,11 @@ import '../models/hosted_project.dart';
 import '../models/policy_config.dart';
 import '../models/policy_template_style.dart';
 import '../models/sdk_item.dart';
+import '../models/studio_types.dart';
 
-enum PreviewFormat {
-  rendered('Rendered'),
-  markdown('Markdown'),
-  html('HTML');
+export '../models/studio_types.dart' show ActiveDocTab, PolicyPreset, PreviewFormat;
 
-  final String label;
-  const PreviewFormat(this.label);
-}
-
-enum ActiveDocTab {
-  privacy('Privacy Policy'),
-  terms('Terms & Conditions');
-
-  final String label;
-  const ActiveDocTab(this.label);
-}
-
-enum PolicyPreset {
-  zeroData('Zero-Data Utility'),
-  firebaseAdMob('Firebase + AdMob'),
-  saasSubscription('SaaS / Subscription');
-
-  final String label;
-  const PolicyPreset(this.label);
-}
-
-class ExportActionResult {
-  final bool success;
-  final String message;
-  final bool requiresAuth;
-  final bool requiresLegalConsent;
-
-  const ExportActionResult({
-    required this.success,
-    required this.message,
-    this.requiresAuth = false,
-    this.requiresLegalConsent = false,
-  });
-}
+typedef ExportActionResult = ActionResult;
 
 /// MVVM ViewModel for the Privacly Generator Studio (`/`).
 ///
