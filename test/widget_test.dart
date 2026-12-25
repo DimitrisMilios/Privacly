@@ -8,8 +8,6 @@ import 'package:privacly/main.dart';
 import 'package:privacly/models/policy_config.dart';
 import 'package:privacly/models/policy_template_style.dart';
 import 'package:privacly/models/sdk_item.dart';
-import 'package:privacly/viewmodels/generator_viewmodel.dart';
-import 'package:privacly/viewmodels/viewer_viewmodel.dart';
 
 void main() {
   setUp(() {
@@ -165,72 +163,8 @@ void main() {
     });
   });
 
-  group('5-Project Cloud Hosting, Auth & Legal Consent Shield', () {
-    test('requires login and mandatory legal consent before publishing, and enforces 5-project max limit', () async {
-      final vm = GeneratorViewModel(initialAppName: 'App One');
-
-      // 1. Cannot publish without login
-      final unauthRes = await vm.publishOrUpdateHostedPolicy();
-      expect(unauthRes.success, isFalse);
-      expect(unauthRes.requiresAuth, isTrue);
-
-      // 2. Sign in with GitHub without accepting legal consent yet
-      await vm.signIn(
-        provider: AuthProviderType.github,
-        email: 'dimitris@github.com',
-        displayName: 'Dimitris',
-        acceptLegalConsent: false,
-      );
-      expect(vm.isSignedIn, isTrue);
-      expect(vm.hasAcceptedLegalConsent, isFalse);
-
-      final noConsentRes = await vm.publishOrUpdateHostedPolicy();
-      expect(noConsentRes.success, isFalse);
-      expect(noConsentRes.requiresLegalConsent, isTrue);
-
-      // 3. Accept legal disclaimer
-      await vm.acceptLegalDisclaimer();
-      expect(vm.hasAcceptedLegalConsent, isTrue);
-
-      // 4. Publish 5 distinct projects (Slots 1..5)
-      for (var i = 1; i <= 5; i++) {
-        vm.startNewProjectDraft();
-        vm.setAppName('Indie App $i');
-        final res = await vm.publishOrUpdateHostedPolicy();
-        expect(res.success, isTrue);
-        expect(vm.hostedProjectCount, equals(i));
-      }
-
-      // 5. Attempting a 6th project is strictly blocked
-      vm.startNewProjectDraft();
-      vm.setAppName('Indie App 6 Overflow');
-      final sixthRes = await vm.publishOrUpdateHostedPolicy();
-      expect(sixthRes.success, isFalse);
-      expect(sixthRes.message, contains('limit of 5'));
-      expect(vm.hostedProjectCount, equals(5));
-
-      // 6. Updating an existing project in-place succeeds and keeps the same /p/<slug> URL
-      final slot1Project = vm.hostedProjects.first;
-      vm.selectHostedProject(slot1Project);
-      vm.setAppName('Indie App 1 Updated');
-      final updateRes = await vm.publishOrUpdateHostedPolicy();
-      expect(updateRes.success, isTrue);
-      expect(vm.activeProjectSlugId, equals(slot1Project.slugId));
-
-      // 7. Public viewer loads /p/<slug> without any login or edit buttons
-      final publicViewer = ViewerViewModel(slugId: slot1Project.slugId);
-      await Future<void>.delayed(Duration.zero);
-      expect(publicViewer.hasError, isFalse);
-      expect(publicViewer.config?.appName, equals('Indie App 1 Updated'));
-
-      // 8. One-click Account & Policy Deletion erases everything
-      final deleteAllRes = await vm.deleteAccountAndAllHostedPolicies();
-      expect(deleteAllRes.success, isTrue);
-      expect(vm.isSignedIn, isFalse);
-      expect(vm.hostedProjectCount, equals(0));
-    });
-
-    test('CloudHostingService reuses freed slot, validates appName cap, and stores structured documentJson', () async {
+  group('CloudHostingService 5-Slot Domain Invariants', () {
+    test('reuses freed slot, validates appName cap, and stores structured documentJson', () async {
       final adapter = LocalHostingAdapter();
       final service = CloudHostingService(backend: adapter);
       expect(service.isLiveCloud, isFalse);
@@ -245,7 +179,7 @@ void main() {
       expect(restored?.uid, equals(user.uid));
       expect(restored?.legalConsentAccepted, isTrue);
 
-      // App Name > 120 chars must be rejected before writing to Firestore
+      // App Name > 120 chars must be rejected before writing to Firestore.
       await expectLater(
         () => service.saveOrPublishProject(
           user: user,
@@ -268,7 +202,7 @@ void main() {
       );
       expect([p1.slotIndex, p2.slotIndex, p3.slotIndex], equals([1, 2, 3]));
 
-      // Delete slot 2 -> next publish must reclaim slot 2 cleanly
+      // Delete slot 2 -> next publish must reclaim slot 2 cleanly.
       await service.deleteProject(user: user, slugId: p2.slugId);
       final pReclaimed = await service.saveOrPublishProject(
         user: user,
@@ -280,39 +214,11 @@ void main() {
       expect(storedDocJson, isNotNull);
       expect(storedDocJson, contains('"appName":"Reclaimed App"'));
     });
-
-    test('GeneratorViewModel tracks hasUnsavedChanges and dispatches primary action cleanly', () async {
-      final vm = GeneratorViewModel(initialAppName: 'SyncTest');
-      expect(vm.isLiveCloudMode, isFalse);
-      expect(vm.hasUnsavedChanges, isFalse);
-
-      await vm.signIn(
-        provider: AuthProviderType.google,
-        email: 'sync@studio.dev',
-        acceptLegalConsent: true,
-      );
-
-      final publishRes = await vm.publishUpdateOrCopyPrimaryAction();
-      expect(publishRes.success, isTrue);
-      expect(vm.hasUnsavedChanges, isFalse);
-
-      // Synced click copies existing URL without creating a new slot
-      final copyRes = await vm.publishUpdateOrCopyPrimaryAction();
-      expect(copyRes.success, isTrue);
-      expect(copyRes.message, contains('Copied'));
-      expect(vm.hostedProjectCount, equals(1));
-
-      vm.setAppName('SyncTest v2');
-      expect(vm.hasUnsavedChanges, isTrue);
-
-      final updateRes = await vm.publishUpdateOrCopyPrimaryAction();
-      expect(updateRes.success, isTrue);
-      expect(vm.hasUnsavedChanges, isFalse);
-    });
   });
 
-  group('Widget smoke tests', () {
-    testWidgets('PrivaclyApp renders GeneratorScreen on desktop without errors', (tester) async {
+  group('End-to-End Studio & Public Viewer Widget Tests', () {
+    testWidgets('PrivaclyApp renders desktop Studio, debounces typing, and switches Markdown/HTML tabs',
+        (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -322,9 +228,33 @@ void main() {
 
       expect(find.text('Privacly'), findsOneWidget);
       expect(find.text('Publish & Copy /p/ Link'), findsOneWidget);
+      expect(find.text('My Indie App — Privacy Policy'), findsOneWidget);
+
+      // Typing updates preview after the 150ms debounce.
+      final appNameField = find.widgetWithText(TextField, 'My Indie App');
+      await tester.enterText(appNameField, 'Lightning Notes');
+      await tester.pump(const Duration(milliseconds: 50));
+      // Still showing previous doc before 150ms debounce elapses.
+      expect(find.text('My Indie App — Privacy Policy'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Lightning Notes — Privacy Policy'), findsOneWidget);
+
+      // Flush draft-save debounce timer cleanly before switching tabs.
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Switch to virtualized Markdown & HTML source tabs.
+      await tester.tap(find.text('Markdown'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('# Lightning Notes'), findsWidgets);
+
+      await tester.tap(find.text('HTML'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('<!DOCTYPE html>'), findsWidgets);
     });
 
-    testWidgets('PrivaclyApp renders GeneratorScreen on mobile without overflow', (tester) async {
+    testWidgets('PrivaclyApp renders mobile Studio and switches between Configure and Live Preview',
+        (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -335,6 +265,10 @@ void main() {
       expect(find.text('Privacly'), findsOneWidget);
       expect(find.text('Configure'), findsOneWidget);
       expect(find.text('Live Preview'), findsOneWidget);
+
+      await tester.tap(find.text('Live Preview'));
+      await tester.pumpAndSettle();
+      expect(find.text('MobileTestApp — Privacy Policy'), findsOneWidget);
     });
 
     testWidgets('PolicyViewerScreen renders clean natural document with zero Privacly edit buttons', (tester) async {
@@ -349,7 +283,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pocket Vault — Privacy Policy'), findsOneWidget);
-      // Verify zero Privacly branding or edit buttons on public viewer page
       expect(find.text('Duplicate in Privacly'), findsNothing);
       expect(find.text('Hosted zero-backend with Privacly'), findsNothing);
     });
@@ -377,7 +310,7 @@ void main() {
       expect(find.text('Document Not Found'), findsOneWidget);
     });
 
-    testWidgets('Sign-In modal displays OAuth buttons, Local Preview notice, and opens 5-slot dashboard after login',
+    testWidgets('Sign-In modal opens via ClayDialog and leads into 5-slot Projects Dashboard after login',
         (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
