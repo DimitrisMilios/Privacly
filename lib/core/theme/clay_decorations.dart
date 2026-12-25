@@ -3,210 +3,210 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'clay_motion.dart';
 import 'clay_theme.dart';
 
-/// Analytic Claymorphism surface decoration matching Mockuply & KursorQR.
+/// Zero-blur lightweight Claymorphism surface decoration (ADR-0004).
 ///
-/// Paints inside a rounded rect using fast GPU analytic primitives:
-/// 1. Outer floating shadow (omitted when [sunken]);
-/// 2. Base clay fill (slightly darkens on [pressed]);
-/// 3. Clipped top-left inner highlight + bottom-right inner shade (swapped on
-///    [sunken] or [pressed]).
+/// Preserves Privacly's Warm Ivory / Ice Blue / Slate Blue soft-3D identity
+/// without expensive multi-pass `MaskFilter.blur` inner strokes:
+/// 1. Optional single subtle outer shadow strictly on top-level cards/panels
+///    when [elevate] is `true` (never on dense repeating controls).
+/// 2. Base clay fill with crisp darken-on-press feedback.
+/// 3. Single GPU-cheap linear-gradient bevel border (top-left highlight to
+///    bottom-right shade, inverted when [sunken] or pressed) — zero clipping
+///    and zero inner blur passes.
 class ClayDecoration extends Decoration {
   final Color color;
   final double radius;
-  final double depth;
+  final double bevelWidth;
   final double lift;
-  final double pressed;
+  final bool pressed;
   final bool sunken;
+  final bool elevate;
   final double shadowOpacity;
   final double highlightOpacity;
   final double shadeOpacity;
-  final double edgeOpacity;
   final Color highlightColor;
   final Color shadeColor;
   final Color shadowColor;
-  final double rippleTime;
-  final double rippleAmp;
+  final Color? borderColor;
 
   const ClayDecoration({
     this.color = ClayColors.clay,
     this.radius = ClayDimensions.radiusClay,
-    this.depth = ClayDimensions.clayDepth,
-    this.lift = ClayDimensions.clayLift,
-    this.pressed = 0.0,
+    this.bevelWidth = 1.6,
+    this.lift = 10,
+    this.pressed = false,
     this.sunken = false,
-    this.shadowOpacity = 0.16,
-    this.highlightOpacity = 0.92,
-    this.shadeOpacity = 0.14,
-    this.edgeOpacity = 0.0,
+    this.elevate = false,
+    this.shadowOpacity = 0.12,
+    this.highlightOpacity = 0.90,
+    this.shadeOpacity = 0.16,
     this.highlightColor = ClayColors.clayLight,
     this.shadeColor = ClayColors.clayShade,
     this.shadowColor = ClayColors.clayShadow,
-    this.rippleTime = -1,
-    this.rippleAmp = 2.6,
+    this.borderColor,
   });
 
-  /// Raised Slate Steel Blue (#4D688C) primary action clay.
-  const ClayDecoration.primary({
-    this.radius = ClayDimensions.radiusClay,
-    this.depth = 5,
-    this.lift = 14,
-    this.pressed = 0.0,
-    this.rippleTime = -1,
-    this.rippleAmp = 2.6,
-    this.edgeOpacity = 0.24,
-  })  : color = ClayColors.primary,
+  /// Elevated top-level card / panel surface (single light outer shadow).
+  const ClayDecoration.surface({
+    this.color = ClayColors.clay,
+    this.radius = ClayDimensions.radiusClayLg,
+    this.bevelWidth = 1.6,
+    this.lift = 10,
+    this.shadowOpacity = 0.11,
+  })  : pressed = false,
         sunken = false,
-        shadowOpacity = 0.26,
-        highlightOpacity = 0.55,
-        shadeOpacity = 0.52,
-        highlightColor = ClayColors.primaryLight,
-        shadeColor = ClayColors.primaryDeep,
-        shadowColor = ClayColors.primaryDeep;
-
-  /// Raised Warm Olive Charcoal (#59584A) secondary accent clay.
-  const ClayDecoration.olive({
-    this.radius = ClayDimensions.radiusClay,
-    this.depth = 5,
-    this.lift = 14,
-    this.pressed = 0.0,
-    this.rippleTime = -1,
-    this.rippleAmp = 2.6,
-    this.edgeOpacity = 0.22,
-  })  : color = ClayColors.olive,
-        sunken = false,
-        shadowOpacity = 0.25,
-        highlightOpacity = 0.48,
-        shadeOpacity = 0.52,
-        highlightColor = ClayColors.oliveLight,
-        shadeColor = ClayColors.oliveDeep,
-        shadowColor = ClayColors.oliveDeep;
-
-  /// Raised sage success clay.
-  const ClayDecoration.success({
-    this.radius = ClayDimensions.radiusClay,
-    this.depth = 5,
-    this.lift = 12,
-    this.pressed = 0.0,
-    this.rippleTime = -1,
-    this.rippleAmp = 2.6,
-    this.edgeOpacity = 0.20,
-  })  : color = ClayColors.sage,
-        sunken = false,
-        shadowOpacity = 0.24,
-        highlightOpacity = 0.55,
-        shadeOpacity = 0.45,
-        highlightColor = ClayColors.sageLight,
-        shadeColor = ClayColors.sageDeep,
-        shadowColor = ClayColors.sageDeep;
-
-  /// Raised coral danger clay.
-  const ClayDecoration.danger({
-    this.radius = ClayDimensions.radiusClay,
-    this.depth = 5,
-    this.lift = 12,
-    this.pressed = 0.0,
-    this.rippleTime = -1,
-    this.rippleAmp = 2.6,
-    this.edgeOpacity = 0.22,
-  })  : color = ClayColors.coral,
-        sunken = false,
-        shadowOpacity = 0.26,
-        highlightOpacity = 0.58,
-        shadeOpacity = 0.52,
-        highlightColor = ClayColors.coralLight,
-        shadeColor = ClayColors.coralDeep,
-        shadowColor = ClayColors.coralDeep;
-
-  /// Sunken well for inputs, segmented tracks, and recessed pills.
-  const ClayDecoration.well({
-    this.color = ClayColors.clayDeep,
-    this.radius = ClayDimensions.radiusClaySm,
-    this.depth = 5,
-    this.shadeOpacity = 0.14,
-    this.highlightOpacity = 0.88,
-  })  : lift = 0,
-        pressed = 0,
-        sunken = true,
-        shadowOpacity = 0,
-        edgeOpacity = 0,
+        elevate = true,
+        highlightOpacity = 0.92,
+        shadeOpacity = 0.14,
         highlightColor = ClayColors.clayLight,
         shadeColor = ClayColors.clayShade,
         shadowColor = ClayColors.clayShadow,
-        rippleTime = -1,
-        rippleAmp = 0;
+        borderColor = null;
 
-  ClayDecoration get hidden => copyWith(
-        color: color.withValues(alpha: 0),
-        lift: 0,
-        shadowOpacity: 0,
-        highlightOpacity: 0,
-        shadeOpacity: 0,
-        edgeOpacity: 0,
-      );
+  /// Raised Slate Steel Blue (#4D688C) primary action clay (zero blur).
+  const ClayDecoration.primary({
+    this.radius = ClayDimensions.radiusClay,
+    this.bevelWidth = 1.6,
+    this.pressed = false,
+    this.elevate = false,
+  })  : color = ClayColors.primary,
+        lift = 6,
+        sunken = false,
+        shadowOpacity = 0.16,
+        highlightOpacity = 0.55,
+        shadeOpacity = 0.50,
+        highlightColor = ClayColors.primaryLight,
+        shadeColor = ClayColors.primaryDeep,
+        shadowColor = ClayColors.primaryDeep,
+        borderColor = null;
+
+  /// Raised Warm Olive Charcoal (#59584A) secondary accent clay (zero blur).
+  const ClayDecoration.olive({
+    this.radius = ClayDimensions.radiusClay,
+    this.bevelWidth = 1.6,
+    this.pressed = false,
+    this.elevate = false,
+  })  : color = ClayColors.olive,
+        lift = 6,
+        sunken = false,
+        shadowOpacity = 0.15,
+        highlightOpacity = 0.48,
+        shadeOpacity = 0.50,
+        highlightColor = ClayColors.oliveLight,
+        shadeColor = ClayColors.oliveDeep,
+        shadowColor = ClayColors.oliveDeep,
+        borderColor = null;
+
+  /// Raised sage success clay (zero blur).
+  const ClayDecoration.success({
+    this.radius = ClayDimensions.radiusClay,
+    this.bevelWidth = 1.6,
+    this.pressed = false,
+    this.elevate = false,
+  })  : color = ClayColors.sage,
+        lift = 6,
+        sunken = false,
+        shadowOpacity = 0.15,
+        highlightOpacity = 0.55,
+        shadeOpacity = 0.42,
+        highlightColor = ClayColors.sageLight,
+        shadeColor = ClayColors.sageDeep,
+        shadowColor = ClayColors.sageDeep,
+        borderColor = null;
+
+  /// Raised coral danger clay (zero blur).
+  const ClayDecoration.danger({
+    this.radius = ClayDimensions.radiusClay,
+    this.bevelWidth = 1.6,
+    this.pressed = false,
+    this.elevate = false,
+  })  : color = ClayColors.coral,
+        lift = 6,
+        sunken = false,
+        shadowOpacity = 0.16,
+        highlightOpacity = 0.56,
+        shadeOpacity = 0.48,
+        highlightColor = ClayColors.coralLight,
+        shadeColor = ClayColors.coralDeep,
+        shadowColor = ClayColors.coralDeep,
+        borderColor = null;
+
+  /// Sunken well for inputs, segmented tracks, and recessed pills (zero blur).
+  const ClayDecoration.well({
+    this.color = ClayColors.clayDeep,
+    this.radius = ClayDimensions.radiusClaySm,
+    this.bevelWidth = 1.5,
+    this.shadeOpacity = 0.16,
+    this.highlightOpacity = 0.85,
+    this.borderColor,
+  })  : lift = 0,
+        pressed = false,
+        sunken = true,
+        elevate = false,
+        shadowOpacity = 0,
+        highlightColor = ClayColors.clayLight,
+        shadeColor = ClayColors.clayShade,
+        shadowColor = ClayColors.clayShadow;
+
+  /// True only when this decoration will issue a single outer `MaskFilter.blur`
+  /// draw call (reserved exclusively for elevated top-level surfaces).
+  bool get usesBlurShader => elevate && !sunken && !pressed && shadowOpacity > 0.001;
 
   ClayDecoration copyWith({
     Color? color,
     double? radius,
-    double? depth,
+    double? bevelWidth,
     double? lift,
-    double? pressed,
+    bool? pressed,
     bool? sunken,
+    bool? elevate,
     double? shadowOpacity,
     double? highlightOpacity,
     double? shadeOpacity,
-    double? edgeOpacity,
     Color? highlightColor,
     Color? shadeColor,
     Color? shadowColor,
-    double? rippleTime,
-    double? rippleAmp,
+    Color? borderColor,
   }) {
     return ClayDecoration(
       color: color ?? this.color,
       radius: radius ?? this.radius,
-      depth: depth ?? this.depth,
+      bevelWidth: bevelWidth ?? this.bevelWidth,
       lift: lift ?? this.lift,
       pressed: pressed ?? this.pressed,
       sunken: sunken ?? this.sunken,
+      elevate: elevate ?? this.elevate,
       shadowOpacity: shadowOpacity ?? this.shadowOpacity,
       highlightOpacity: highlightOpacity ?? this.highlightOpacity,
       shadeOpacity: shadeOpacity ?? this.shadeOpacity,
-      edgeOpacity: edgeOpacity ?? this.edgeOpacity,
       highlightColor: highlightColor ?? this.highlightColor,
       shadeColor: shadeColor ?? this.shadeColor,
       shadowColor: shadowColor ?? this.shadowColor,
-      rippleTime: rippleTime ?? this.rippleTime,
-      rippleAmp: rippleAmp ?? this.rippleAmp,
+      borderColor: borderColor ?? this.borderColor,
     );
   }
 
   static ClayDecoration? lerp(ClayDecoration? a, ClayDecoration? b, double t) {
     if (a == null && b == null) return null;
-    if (a == null) return b!.hidden._lerpTo(b, t);
-    if (b == null) return a._lerpTo(a.hidden, t);
-    return a._lerpTo(b, t);
-  }
-
-  ClayDecoration _lerpTo(ClayDecoration b, double t) {
+    if (a == null) return b;
+    if (b == null) return a;
     return ClayDecoration(
-      color: Color.lerp(color, b.color, t)!,
-      radius: ui.lerpDouble(radius, b.radius, t)!,
-      depth: ui.lerpDouble(depth, b.depth, t)!,
-      lift: ui.lerpDouble(lift, b.lift, t)!,
-      pressed: ui.lerpDouble(pressed, b.pressed, t)!,
-      sunken: t < 0.5 ? sunken : b.sunken,
-      shadowOpacity: ui.lerpDouble(shadowOpacity, b.shadowOpacity, t)!,
-      highlightOpacity: ui.lerpDouble(highlightOpacity, b.highlightOpacity, t)!,
-      shadeOpacity: ui.lerpDouble(shadeOpacity, b.shadeOpacity, t)!,
-      edgeOpacity: ui.lerpDouble(edgeOpacity, b.edgeOpacity, t)!,
-      highlightColor: Color.lerp(highlightColor, b.highlightColor, t)!,
-      shadeColor: Color.lerp(shadeColor, b.shadeColor, t)!,
-      shadowColor: Color.lerp(shadowColor, b.shadowColor, t)!,
-      rippleTime: t < 0.5 ? rippleTime : b.rippleTime,
-      rippleAmp: ui.lerpDouble(rippleAmp, b.rippleAmp, t)!,
+      color: Color.lerp(a.color, b.color, t)!,
+      radius: ui.lerpDouble(a.radius, b.radius, t)!,
+      bevelWidth: ui.lerpDouble(a.bevelWidth, b.bevelWidth, t)!,
+      lift: ui.lerpDouble(a.lift, b.lift, t)!,
+      pressed: t < 0.5 ? a.pressed : b.pressed,
+      sunken: t < 0.5 ? a.sunken : b.sunken,
+      elevate: t < 0.5 ? a.elevate : b.elevate,
+      shadowOpacity: ui.lerpDouble(a.shadowOpacity, b.shadowOpacity, t)!,
+      highlightOpacity: ui.lerpDouble(a.highlightOpacity, b.highlightOpacity, t)!,
+      shadeOpacity: ui.lerpDouble(a.shadeOpacity, b.shadeOpacity, t)!,
+      highlightColor: Color.lerp(a.highlightColor, b.highlightColor, t)!,
+      shadeColor: Color.lerp(a.shadeColor, b.shadeColor, t)!,
+      shadowColor: Color.lerp(a.shadowColor, b.shadowColor, t)!,
+      borderColor: Color.lerp(a.borderColor, b.borderColor, t),
     );
   }
 
@@ -226,7 +226,7 @@ class ClayDecoration extends Decoration {
   EdgeInsetsGeometry get padding => EdgeInsets.zero;
 
   @override
-  bool get isComplex => true;
+  bool get isComplex => usesBlurShader;
 
   @override
   Path getClipPath(Rect rect, TextDirection textDirection) => Path()..addRRect(_rrect(rect));
@@ -249,38 +249,36 @@ class ClayDecoration extends Decoration {
     return other is ClayDecoration &&
         other.color == color &&
         other.radius == radius &&
-        other.depth == depth &&
+        other.bevelWidth == bevelWidth &&
         other.lift == lift &&
         other.pressed == pressed &&
         other.sunken == sunken &&
+        other.elevate == elevate &&
         other.shadowOpacity == shadowOpacity &&
         other.highlightOpacity == highlightOpacity &&
         other.shadeOpacity == shadeOpacity &&
-        other.edgeOpacity == edgeOpacity &&
         other.highlightColor == highlightColor &&
         other.shadeColor == shadeColor &&
         other.shadowColor == shadowColor &&
-        other.rippleTime == rippleTime &&
-        other.rippleAmp == rippleAmp;
+        other.borderColor == borderColor;
   }
 
   @override
   int get hashCode => Object.hash(
         color,
         radius,
-        depth,
+        bevelWidth,
         lift,
         pressed,
         sunken,
+        elevate,
         shadowOpacity,
         highlightOpacity,
         shadeOpacity,
-        edgeOpacity,
         highlightColor,
         shadeColor,
         shadowColor,
-        rippleTime,
-        rippleAmp,
+        borderColor,
       );
 }
 
@@ -289,83 +287,75 @@ class _ClayBoxPainter extends BoxPainter {
 
   _ClayBoxPainter(this.d, VoidCallback? onChanged) : super(onChanged);
 
-  static const MaskFilter _outerBlur = MaskFilter.blur(BlurStyle.normal, 14.0);
-  static const MaskFilter _edgeBlur = MaskFilter.blur(BlurStyle.normal, 4.0);
+  static const MaskFilter _surfaceBlur = MaskFilter.blur(BlurStyle.normal, 10.0);
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
     final size = configuration.size;
     if (size == null || size.isEmpty) return;
-    final shape = _shape(offset & size);
 
-    final press = d.pressed.clamp(0.0, 1.0);
-    final invert = d.sunken ? 1.0 : press;
+    final rect = offset & size;
+    final r = math.min(d.radius, math.min(rect.width, rect.height) / 2);
+    final shape = RRect.fromRectAndRadius(rect, Radius.circular(r));
 
-    // 1. Outer floating shadow (omitted on sunken wells).
-    if (!d.sunken && d.shadowOpacity > 0.001) {
-      final lift = ui.lerpDouble(d.lift, 2.0, press)!;
-      final opacity = d.shadowOpacity * (1 - 0.6 * press);
+    // 1. Optional single lightweight outer shadow ONLY on elevated top-level surfaces.
+    if (d.usesBlurShader) {
       canvas.drawRRect(
-        shape.shift(Offset(0, lift)),
+        shape.shift(Offset(0, d.lift)),
         Paint()
-          ..color = d.shadowColor.withValues(alpha: opacity.clamp(0, 1))
-          ..maskFilter = _outerBlur,
+          ..color = d.shadowColor.withValues(alpha: d.shadowOpacity.clamp(0, 1))
+          ..maskFilter = _surfaceBlur,
       );
-      if (d.edgeOpacity > 0.001) {
+    } else if (!d.sunken && !d.pressed && d.shadowOpacity > 0.001) {
+      // Zero-blur crisp contact rim under non-elevated raised controls (chips, buttons, pucks).
+      canvas.drawRRect(
+        shape.shift(const Offset(0, 2.0)),
+        Paint()..color = d.shadowColor.withValues(alpha: (d.shadowOpacity * 0.75).clamp(0, 1)),
+      );
+    }
+
+    // 2. Base clay fill (slightly darker when pressed).
+    final baseColor = d.pressed ? _darken(d.color, 0.045) : d.color;
+    canvas.drawRRect(shape, Paint()..color = baseColor);
+
+    // 3. Single-pass analytic gradient bevel border (zero MaskFilter.blur, zero save/clip).
+    final invert = d.sunken || d.pressed;
+    final hi = d.highlightColor.withValues(alpha: d.highlightOpacity.clamp(0, 1));
+    final sh = d.shadeColor.withValues(alpha: d.shadeOpacity.clamp(0, 1));
+    final topLeft = invert ? sh : hi;
+    final bottomRight = invert ? hi : sh;
+
+    final inset = d.bevelWidth / 2;
+    final bevelRect = rect.deflate(inset);
+    if (!bevelRect.isEmpty) {
+      final bevelR = math.max(0.0, r - inset);
+      final bevelShape = RRect.fromRectAndRadius(bevelRect, Radius.circular(bevelR));
+      final bevelPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = d.bevelWidth
+        ..shader = ui.Gradient.linear(
+          bevelRect.topLeft,
+          bevelRect.bottomRight,
+          [topLeft, baseColor.withValues(alpha: 0), bottomRight],
+          const [0.0, 0.5, 1.0],
+        );
+      canvas.drawRRect(bevelShape, bevelPaint);
+    }
+
+    // 4. Optional crisp outer focus/error ring (used by ClayField focus/error state).
+    if (d.borderColor != null) {
+      final ringRect = rect.deflate(0.75);
+      if (!ringRect.isEmpty) {
+        final ringR = math.max(0.0, r - 0.75);
         canvas.drawRRect(
-          shape.shift(Offset(0, ui.lerpDouble(4, 1, press)!)),
+          RRect.fromRectAndRadius(ringRect, Radius.circular(ringR)),
           Paint()
-            ..color = d.shadowColor.withValues(alpha: (d.edgeOpacity * (1 - press)).clamp(0, 1))
-            ..maskFilter = _edgeBlur,
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = d.borderColor!,
         );
       }
     }
-
-    // 2. Base fill (darkens 5% on press).
-    final fill = press > 0 ? Color.lerp(d.color, _darken(d.color, 0.05), press)! : d.color;
-    canvas.drawRRect(shape, Paint()..color = fill);
-
-    // 3. Clipped inner lighting (top-left highlight, bottom-right shade).
-    final depth = d.depth;
-    final highlight = d.highlightOpacity > 0.001;
-    final shade = d.shadeOpacity > 0.001;
-    if (depth <= 0.01 || (!highlight && !shade)) return;
-
-    final offsetAmount = depth * (1 - 2 * invert);
-    final blur = MaskFilter.blur(BlurStyle.normal, depth);
-    canvas.save();
-    canvas.clipRRect(shape);
-    if (highlight) {
-      canvas.drawRRect(
-        shape.shift(Offset(-offsetAmount, -offsetAmount)),
-        _stroke(depth, d.highlightColor.withValues(alpha: d.highlightOpacity.clamp(0, 1)), blur),
-      );
-    }
-    if (shade) {
-      canvas.drawRRect(
-        shape.shift(Offset(offsetAmount, offsetAmount)),
-        _stroke(depth, d.shadeColor.withValues(alpha: d.shadeOpacity.clamp(0, 1)), blur),
-      );
-    }
-    canvas.restore();
-  }
-
-  static Paint _stroke(double depth, Color color, MaskFilter blur) => Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = depth * 2
-    ..color = color
-    ..maskFilter = blur;
-
-  RRect _shape(Rect rect) {
-    final r = math.min(d.radius, math.min(rect.width, rect.height) / 2);
-    if (d.rippleTime <= 0 || d.rippleAmp <= 0) {
-      return RRect.fromRectAndRadius(rect, Radius.circular(r));
-    }
-    final a = rippleAt(d.rippleTime, amp: d.rippleAmp);
-    final b = rippleAt(d.rippleTime + 0.08, amp: d.rippleAmp);
-    final wobbled = Rect.fromLTRB(rect.left + a, rect.top - b, rect.right - a, rect.bottom + b);
-    final rad = math.min(r + a, math.min(wobbled.width, wobbled.height) / 2);
-    return RRect.fromRectAndRadius(wobbled, Radius.circular(rad));
   }
 
   static Color _darken(Color c, double amount) {

@@ -187,9 +187,8 @@ class ClayTheme {
         decoration: const ClayDecoration(
           color: ClayColors.clay,
           radius: ClayDimensions.radiusClaySm,
-          depth: 3,
-          lift: 8,
-          shadowOpacity: 0.16,
+          shadowOpacity: 0.14,
+          borderColor: ClayColors.canvasDeep,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         margin: const EdgeInsets.all(8),
