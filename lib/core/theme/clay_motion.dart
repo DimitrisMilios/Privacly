@@ -12,7 +12,7 @@ class ClayDurations {
   static const hover = Duration(milliseconds: 80);
   static const toggle = Duration(milliseconds: 100);
   static const dialog = Duration(milliseconds: 90);
-  static const toastTransition = Duration(milliseconds: 120);
+  static const toastTransition = Duration(milliseconds: 100);
   static const toast = Duration(seconds: 3);
 }
 

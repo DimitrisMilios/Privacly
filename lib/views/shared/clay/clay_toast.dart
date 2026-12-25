@@ -6,7 +6,7 @@ import '../../../core/theme/clay_decorations.dart';
 import '../../../core/theme/clay_motion.dart';
 import '../../../core/theme/clay_theme.dart';
 
-/// Floating clay toast notification with bounded <=120ms slide+fade transition.
+/// Floating clay toast notification with bounded <=100ms slide+fade transition.
 class ClayToast {
   const ClayToast._();
 
@@ -64,7 +64,7 @@ class _ClayToastOverlay extends StatefulWidget {
 
 class _ClayToastOverlayState extends State<_ClayToastOverlay> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _curved;
+  late final CurvedAnimation _curved;
   Timer? _dismissTimer;
   bool _closing = false;
 
@@ -102,6 +102,7 @@ class _ClayToastOverlayState extends State<_ClayToastOverlay> with SingleTickerP
   @override
   void dispose() {
     _dismissTimer?.cancel();
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }

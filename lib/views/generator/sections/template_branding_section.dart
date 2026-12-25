@@ -17,6 +17,7 @@ class TemplateBrandingSection extends StatefulWidget {
 
 class _TemplateBrandingSectionState extends State<TemplateBrandingSection>
     with AutomaticKeepAliveClientMixin {
+  late final PolicyEditorViewModel _editor;
   late final TextEditingController _logoUrlCtrl;
   late final TextEditingController _headerTaglineCtrl;
   late final TextEditingController _footerNoteCtrl;
@@ -28,23 +29,25 @@ class _TemplateBrandingSectionState extends State<TemplateBrandingSection>
   @override
   void initState() {
     super.initState();
-    final vm = context.read<PolicyEditorViewModel>();
-    _logoUrlCtrl = TextEditingController(text: vm.templateStyle.logoUrl);
-    _headerTaglineCtrl = TextEditingController(text: vm.templateStyle.headerTagline);
-    _footerNoteCtrl = TextEditingController(text: vm.templateStyle.footerNote);
-    _lastSyncedRevision = vm.formRevision;
+    _editor = context.read<PolicyEditorViewModel>();
+    _logoUrlCtrl = TextEditingController(text: _editor.templateStyle.logoUrl);
+    _headerTaglineCtrl = TextEditingController(text: _editor.templateStyle.headerTagline);
+    _footerNoteCtrl = TextEditingController(text: _editor.templateStyle.footerNote);
+    _lastSyncedRevision = _editor.formRevision;
+    _editor.addListener(_onEditorRevisionChanged);
   }
 
-  void _syncIfRevisionChanged(PolicyEditorViewModel vm) {
-    if (_lastSyncedRevision == vm.formRevision) return;
-    _lastSyncedRevision = vm.formRevision;
-    _logoUrlCtrl.text = vm.templateStyle.logoUrl;
-    _headerTaglineCtrl.text = vm.templateStyle.headerTagline;
-    _footerNoteCtrl.text = vm.templateStyle.footerNote;
+  void _onEditorRevisionChanged() {
+    if (_lastSyncedRevision == _editor.formRevision) return;
+    _lastSyncedRevision = _editor.formRevision;
+    _logoUrlCtrl.text = _editor.templateStyle.logoUrl;
+    _headerTaglineCtrl.text = _editor.templateStyle.headerTagline;
+    _footerNoteCtrl.text = _editor.templateStyle.footerNote;
   }
 
   @override
   void dispose() {
+    _editor.removeListener(_onEditorRevisionChanged);
     _logoUrlCtrl.dispose();
     _headerTaglineCtrl.dispose();
     _footerNoteCtrl.dispose();
@@ -54,7 +57,7 @@ class _TemplateBrandingSectionState extends State<TemplateBrandingSection>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final editor = context.read<PolicyEditorViewModel>();
+    final editor = _editor;
 
     return Selector<
         PolicyEditorViewModel,
@@ -64,7 +67,6 @@ class _TemplateBrandingSectionState extends State<TemplateBrandingSection>
           PolicyLayoutStyle layoutStyle,
           String accentHex,
           bool showToc,
-          int rev,
         })>(
       selector: (_, vm) => (
         themeMode: vm.templateStyle.themeMode,
@@ -72,14 +74,12 @@ class _TemplateBrandingSectionState extends State<TemplateBrandingSection>
         layoutStyle: vm.templateStyle.layoutStyle,
         accentHex: vm.templateStyle.accentHex,
         showToc: vm.templateStyle.showTableOfContents,
-        rev: vm.formRevision,
       ),
       builder: (context, slice, _) {
-        _syncIfRevisionChanged(editor);
         final normalizedHex = PolicyTemplateStyle.normalizeHex(slice.accentHex);
 
         return ClayCard(
-          title: 'Hosted Page Template & Branding',
+          title: 'Hosted Page Template Style',
           subtitle: 'Clean, natural HTML style for /p/<slug> (zero Claymorphism, zero Privacly branding)',
           icon: Icons.palette_outlined,
           child: Column(

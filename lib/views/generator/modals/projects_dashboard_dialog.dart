@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,6 +35,13 @@ class ProjectsDashboardDialog extends StatelessWidget {
         busy: vm.isAuthBusy,
         maxProjects: vm.maxProjects,
       ),
+      shouldRebuild: (prev, next) =>
+          prev.user?.uid != next.user?.uid ||
+          prev.user?.email != next.user?.email ||
+          prev.activeSlug != next.activeSlug ||
+          prev.busy != next.busy ||
+          prev.maxProjects != next.maxProjects ||
+          !listEquals(prev.projects, next.projects),
       builder: (context, slice, _) {
         final user = slice.user;
         if (user == null) return const SizedBox.shrink();
@@ -103,7 +111,9 @@ class ProjectsDashboardDialog extends StatelessWidget {
                                 Expanded(
                                   child: Container(
                                     height: 8,
-                                    margin: EdgeInsets.only(right: slot < 5 ? 6 : 0),
+                                    margin: EdgeInsets.only(
+                                      right: slot < HostedProject.maxProjectsPerUser ? 6 : 0,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: slice.projects.any((p) => p.slotIndex == slot)
                                           ? ClayColors.primary

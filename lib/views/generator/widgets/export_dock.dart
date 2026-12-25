@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/clay_theme.dart';
-import '../../../models/hosted_project.dart';
 import '../../../models/studio_types.dart';
 import '../../../viewmodels/document_preview_viewmodel.dart';
 import '../../../viewmodels/publisher_hosting_viewmodel.dart';
@@ -126,28 +125,33 @@ class _DockStatusBadge extends StatelessWidget {
         PublisherHostingViewModel,
         StudioShellViewModel,
         ({
-          HostedProject? activeProject,
+          String? activeSlug,
+          int? activeSlotIndex,
           bool isSignedIn,
           int projectCount,
           int maxProjects,
           bool isLiveCloud,
           bool isDirty,
         })>(
-      selector: (_, hosting, shell) => (
-        activeProject: hosting.activeHostedProject,
-        isSignedIn: hosting.isSignedIn,
-        projectCount: hosting.hostedProjectCount,
-        maxProjects: hosting.maxProjects,
-        isLiveCloud: hosting.isLiveCloudMode,
-        isDirty: shell.hasUnsavedChanges,
-      ),
+      selector: (_, hosting, shell) {
+        final active = hosting.activeHostedProject;
+        return (
+          activeSlug: active?.slugId,
+          activeSlotIndex: active?.slotIndex,
+          isSignedIn: hosting.isSignedIn,
+          projectCount: hosting.hostedProjectCount,
+          maxProjects: hosting.maxProjects,
+          isLiveCloud: hosting.isLiveCloudMode,
+          isDirty: shell.hasUnsavedChanges,
+        );
+      },
       builder: (context, slice, _) {
-        final activeProject = slice.activeProject;
+        final activeSlug = slice.activeSlug;
         final isDirty = slice.isDirty;
-        final badgeBg = activeProject != null
+        final badgeBg = activeSlug != null
             ? (isDirty ? ClayColors.amberSoft : ClayColors.sageSoft)
             : ClayColors.primarySoft;
-        final badgeFg = activeProject != null
+        final badgeFg = activeSlug != null
             ? (isDirty ? ClayColors.olive : ClayColors.sageDeep)
             : ClayColors.primaryDeep;
 
@@ -165,7 +169,7 @@ class _DockStatusBadge extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    activeProject != null
+                    activeSlug != null
                         ? (isDirty ? Icons.edit_notifications_rounded : Icons.cloud_done_rounded)
                         : Icons.lock_outline_rounded,
                     size: 15,
@@ -173,8 +177,8 @@ class _DockStatusBadge extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    activeProject != null
-                        ? '/p/${activeProject.slugId}${isDirty ? ' · Unsaved' : ' · Synced'} (Slot ${activeProject.slotIndex}/${slice.maxProjects})'
+                    activeSlug != null
+                        ? '/p/$activeSlug${isDirty ? ' · Unsaved' : ' · Synced'} (Slot ${slice.activeSlotIndex}/${slice.maxProjects})'
                         : (slice.isSignedIn
                             ? '${slice.projectCount}/${slice.maxProjects} Hosted Slots Used'
                             : (slice.isLiveCloud

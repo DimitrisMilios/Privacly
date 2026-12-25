@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +22,8 @@ class PlatformsMonetizationSection extends StatelessWidget {
         platforms: vm.config.platforms,
         monetization: vm.config.monetization,
       ),
+      shouldRebuild: (prev, next) =>
+          prev.monetization != next.monetization || !setEquals(prev.platforms, next.platforms),
       builder: (context, slice, _) {
         return ClayCard(
           title: 'Platforms & Monetization',

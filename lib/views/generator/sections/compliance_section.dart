@@ -14,6 +14,7 @@ class ComplianceSection extends StatefulWidget {
 }
 
 class _ComplianceSectionState extends State<ComplianceSection> with AutomaticKeepAliveClientMixin {
+  late final PolicyEditorViewModel _editor;
   late final TextEditingController _customClauseCtrl;
   int _lastSyncedRevision = -1;
 
@@ -23,19 +24,21 @@ class _ComplianceSectionState extends State<ComplianceSection> with AutomaticKee
   @override
   void initState() {
     super.initState();
-    final vm = context.read<PolicyEditorViewModel>();
-    _customClauseCtrl = TextEditingController(text: vm.config.customClause);
-    _lastSyncedRevision = vm.formRevision;
+    _editor = context.read<PolicyEditorViewModel>();
+    _customClauseCtrl = TextEditingController(text: _editor.config.customClause);
+    _lastSyncedRevision = _editor.formRevision;
+    _editor.addListener(_onEditorRevisionChanged);
   }
 
-  void _syncIfRevisionChanged(PolicyEditorViewModel vm) {
-    if (_lastSyncedRevision == vm.formRevision) return;
-    _lastSyncedRevision = vm.formRevision;
-    _customClauseCtrl.text = vm.config.customClause;
+  void _onEditorRevisionChanged() {
+    if (_lastSyncedRevision == _editor.formRevision) return;
+    _lastSyncedRevision = _editor.formRevision;
+    _customClauseCtrl.text = _editor.config.customClause;
   }
 
   @override
   void dispose() {
+    _editor.removeListener(_onEditorRevisionChanged);
     _customClauseCtrl.dispose();
     super.dispose();
   }
@@ -43,20 +46,18 @@ class _ComplianceSectionState extends State<ComplianceSection> with AutomaticKee
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final editor = context.read<PolicyEditorViewModel>();
+    final editor = _editor;
 
     return Selector<
         PolicyEditorViewModel,
-        ({bool gdpr, bool ccpa, bool coppa, bool accountDeletion, int rev})>(
+        ({bool gdpr, bool ccpa, bool coppa, bool accountDeletion})>(
       selector: (_, vm) => (
         gdpr: vm.config.gdpr,
         ccpa: vm.config.ccpa,
         coppa: vm.config.coppa,
         accountDeletion: vm.config.accountDeletion,
-        rev: vm.formRevision,
       ),
       builder: (context, slice, _) {
-        _syncIfRevisionChanged(editor);
 
         return ClayCard(
           title: 'Compliance & Custom Clauses',

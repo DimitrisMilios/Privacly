@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../viewmodels/document_preview_viewmodel.dart';
 import '../../../viewmodels/policy_editor_viewmodel.dart';
 import '../../../viewmodels/publisher_hosting_viewmodel.dart';
 import '../../../viewmodels/studio_shell_viewmodel.dart';
@@ -43,7 +42,6 @@ class AuthProjectsDialogs {
   static Future<void> _showWithStudioProviders(BuildContext context, Widget dialog) {
     final editor = context.read<PolicyEditorViewModel>();
     final hosting = context.read<PublisherHostingViewModel>();
-    final preview = context.read<DocumentPreviewViewModel>();
     final shell = context.read<StudioShellViewModel>();
 
     return ClayDialog.show<void>(
@@ -52,7 +50,6 @@ class AuthProjectsDialogs {
         providers: [
           ChangeNotifierProvider<PolicyEditorViewModel>.value(value: editor),
           ChangeNotifierProvider<PublisherHostingViewModel>.value(value: hosting),
-          ChangeNotifierProvider<DocumentPreviewViewModel>.value(value: preview),
           ChangeNotifierProvider<StudioShellViewModel>.value(value: shell),
         ],
         child: dialog,

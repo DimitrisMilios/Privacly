@@ -17,6 +17,7 @@ class IdentitySection extends StatefulWidget {
 }
 
 class _IdentitySectionState extends State<IdentitySection> with AutomaticKeepAliveClientMixin {
+  late final PolicyEditorViewModel _editor;
   late final TextEditingController _appNameCtrl;
   late final TextEditingController _devNameCtrl;
   late final TextEditingController _emailCtrl;
@@ -30,27 +31,29 @@ class _IdentitySectionState extends State<IdentitySection> with AutomaticKeepAli
   @override
   void initState() {
     super.initState();
-    final vm = context.read<PolicyEditorViewModel>();
-    _appNameCtrl = TextEditingController(text: vm.config.appName);
-    _devNameCtrl = TextEditingController(text: vm.config.devName);
-    _emailCtrl = TextEditingController(text: vm.config.email);
-    _supportUrlCtrl = TextEditingController(text: vm.config.supportUrl);
-    _effectiveDateCtrl = TextEditingController(text: vm.config.effectiveDate);
-    _lastSyncedRevision = vm.formRevision;
+    _editor = context.read<PolicyEditorViewModel>();
+    _appNameCtrl = TextEditingController(text: _editor.config.appName);
+    _devNameCtrl = TextEditingController(text: _editor.config.devName);
+    _emailCtrl = TextEditingController(text: _editor.config.email);
+    _supportUrlCtrl = TextEditingController(text: _editor.config.supportUrl);
+    _effectiveDateCtrl = TextEditingController(text: _editor.config.effectiveDate);
+    _lastSyncedRevision = _editor.formRevision;
+    _editor.addListener(_onEditorRevisionChanged);
   }
 
-  void _syncIfRevisionChanged(PolicyEditorViewModel vm) {
-    if (_lastSyncedRevision == vm.formRevision) return;
-    _lastSyncedRevision = vm.formRevision;
-    _appNameCtrl.text = vm.config.appName;
-    _devNameCtrl.text = vm.config.devName;
-    _emailCtrl.text = vm.config.email;
-    _supportUrlCtrl.text = vm.config.supportUrl;
-    _effectiveDateCtrl.text = vm.config.effectiveDate;
+  void _onEditorRevisionChanged() {
+    if (_lastSyncedRevision == _editor.formRevision) return;
+    _lastSyncedRevision = _editor.formRevision;
+    _appNameCtrl.text = _editor.config.appName;
+    _devNameCtrl.text = _editor.config.devName;
+    _emailCtrl.text = _editor.config.email;
+    _supportUrlCtrl.text = _editor.config.supportUrl;
+    _effectiveDateCtrl.text = _editor.config.effectiveDate;
   }
 
   @override
   void dispose() {
+    _editor.removeListener(_onEditorRevisionChanged);
     _appNameCtrl.dispose();
     _devNameCtrl.dispose();
     _emailCtrl.dispose();
@@ -62,12 +65,10 @@ class _IdentitySectionState extends State<IdentitySection> with AutomaticKeepAli
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final editor = context.read<PolicyEditorViewModel>();
 
     return Selector<
         PolicyEditorViewModel,
         ({
-          int rev,
           PolicyDocType docType,
           String? appNameError,
           String? devNameError,
@@ -75,7 +76,6 @@ class _IdentitySectionState extends State<IdentitySection> with AutomaticKeepAli
           String? supportUrlError,
         })>(
       selector: (_, vm) => (
-        rev: vm.formRevision,
         docType: vm.config.docType,
         appNameError: vm.appNameError,
         devNameError: vm.devNameError,
@@ -83,7 +83,7 @@ class _IdentitySectionState extends State<IdentitySection> with AutomaticKeepAli
         supportUrlError: vm.supportUrlError,
       ),
       builder: (context, slice, _) {
-        _syncIfRevisionChanged(editor);
+        final editor = _editor;
 
         return ClayCard(
           title: 'App Identity & Document Scope',

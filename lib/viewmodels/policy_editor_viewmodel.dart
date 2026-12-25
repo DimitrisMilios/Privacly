@@ -130,11 +130,15 @@ class PolicyEditorViewModel extends ChangeNotifier {
     return null;
   }
 
+  static bool _isValidHttpUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null && (uri.isScheme('http') || uri.isScheme('https')) && uri.host.isNotEmpty;
+  }
+
   String? get supportUrlError {
     final value = _config.supportUrl.trim();
     if (value.isEmpty) return null;
-    final uri = Uri.tryParse(value);
-    if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https')) || uri.host.isEmpty) {
+    if (!_isValidHttpUrl(value)) {
       return 'Must start with https:// or http://';
     }
     return null;
@@ -257,14 +261,11 @@ class PolicyEditorViewModel extends ChangeNotifier {
     if (cleanName.isEmpty) {
       return const ActionResult(success: false, message: 'SDK name is required.');
     }
-    if (cleanUrl.isNotEmpty) {
-      final uri = Uri.tryParse(cleanUrl);
-      if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https')) || uri.host.isEmpty) {
-        return const ActionResult(
-          success: false,
-          message: 'Privacy URL must start with https:// or http://.',
-        );
-      }
+    if (cleanUrl.isNotEmpty && !_isValidHttpUrl(cleanUrl)) {
+      return const ActionResult(
+        success: false,
+        message: 'Privacy URL must start with https:// or http://.',
+      );
     }
     final next = List<SdkItem>.from(_config.customSdks)
       ..add(
@@ -311,23 +312,20 @@ class PolicyEditorViewModel extends ChangeNotifier {
       PolicyPreset.saasSubscription =>
         PolicyConfig.saasSubscription(appName: keepApp, devName: keepDev, email: keepEmail),
     };
-    _formRevision++;
-    _updateConfig(next.copyWith(templateStyle: _config.templateStyle), flushDraftNow: true);
+    _updateConfig(
+      next.copyWith(templateStyle: _config.templateStyle),
+      flushDraftNow: true,
+      bumpFormRevision: true,
+    );
   }
 
   /// Replaces the entire Policy Configuration (used when selecting a Hosted Policy slot).
   void loadConfig(PolicyConfig next) {
     _formRevision++;
     _lastMutationWasTextInput = false;
-    final changed = next != _config;
     _config = next;
     _flushDraftNow();
-    if (changed) {
-      notifyListeners();
-    } else {
-      // Ensure form controllers still resync on explicit reload.
-      notifyListeners();
-    }
+    notifyListeners();
   }
 
   /// Seeds a fresh project draft while preserving developer profile and Template Style.
@@ -357,10 +355,14 @@ class PolicyEditorViewModel extends ChangeNotifier {
     PolicyConfig next, {
     bool isTextInput = false,
     bool flushDraftNow = false,
+    bool bumpFormRevision = false,
   }) {
     if (next == _config) return;
     _config = next;
     _lastMutationWasTextInput = isTextInput;
+    if (bumpFormRevision) {
+      _formRevision++;
+    }
     if (flushDraftNow) {
       _flushDraftNow();
     } else {

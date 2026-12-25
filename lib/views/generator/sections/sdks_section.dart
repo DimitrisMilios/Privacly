@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,6 +20,7 @@ class SdksSection extends StatefulWidget {
 }
 
 class _SdksSectionState extends State<SdksSection> with AutomaticKeepAliveClientMixin {
+  late final PolicyEditorViewModel _editor;
   late final TextEditingController _sdkSearchCtrl;
   late final TextEditingController _customSdkNameCtrl;
   late final TextEditingController _customSdkUrlCtrl;
@@ -33,22 +35,24 @@ class _SdksSectionState extends State<SdksSection> with AutomaticKeepAliveClient
   @override
   void initState() {
     super.initState();
-    final vm = context.read<PolicyEditorViewModel>();
-    _sdkSearchCtrl = TextEditingController(text: vm.sdkSearchQuery);
+    _editor = context.read<PolicyEditorViewModel>();
+    _sdkSearchCtrl = TextEditingController(text: _editor.sdkSearchQuery);
     _customSdkNameCtrl = TextEditingController();
     _customSdkUrlCtrl = TextEditingController();
     _customSdkSnippetCtrl = TextEditingController();
-    _lastSyncedRevision = vm.formRevision;
+    _lastSyncedRevision = _editor.formRevision;
+    _editor.addListener(_onEditorRevisionChanged);
   }
 
-  void _syncIfRevisionChanged(PolicyEditorViewModel vm) {
-    if (_lastSyncedRevision == vm.formRevision) return;
-    _lastSyncedRevision = vm.formRevision;
-    _sdkSearchCtrl.text = vm.sdkSearchQuery;
+  void _onEditorRevisionChanged() {
+    if (_lastSyncedRevision == _editor.formRevision) return;
+    _lastSyncedRevision = _editor.formRevision;
+    _sdkSearchCtrl.text = _editor.sdkSearchQuery;
   }
 
   @override
   void dispose() {
+    _editor.removeListener(_onEditorRevisionChanged);
     _sdkSearchCtrl.dispose();
     _customSdkNameCtrl.dispose();
     _customSdkUrlCtrl.dispose();
@@ -78,7 +82,7 @@ class _SdksSectionState extends State<SdksSection> with AutomaticKeepAliveClient
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final editor = context.read<PolicyEditorViewModel>();
+    final editor = _editor;
 
     return Selector<
         PolicyEditorViewModel,
@@ -87,17 +91,19 @@ class _SdksSectionState extends State<SdksSection> with AutomaticKeepAliveClient
           List<SdkItem> customSdks,
           String searchQuery,
           List<SdkItem> filteredSdks,
-          int rev,
         })>(
       selector: (_, vm) => (
         selectedIds: vm.config.selectedSdkIds,
         customSdks: vm.config.customSdks,
         searchQuery: vm.sdkSearchQuery,
         filteredSdks: vm.filteredBuiltInSdks,
-        rev: vm.formRevision,
       ),
+      shouldRebuild: (prev, next) =>
+          prev.searchQuery != next.searchQuery ||
+          !setEquals(prev.selectedIds, next.selectedIds) ||
+          !listEquals(prev.customSdks, next.customSdks) ||
+          !listEquals(prev.filteredSdks, next.filteredSdks),
       builder: (context, slice, _) {
-        _syncIfRevisionChanged(editor);
         final totalSelected = slice.selectedIds.length + slice.customSdks.length;
 
         return ClayCard(
