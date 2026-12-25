@@ -3,9 +3,16 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 
 import 'core/config/firebase_bootstrap.dart';
+import 'core/services/cloud_hosting_service.dart';
+import 'core/services/document_artifact_generator.dart';
+import 'core/services/url_codec_service.dart';
+import 'core/services/web_export_service.dart';
 import 'core/theme/clay_motion.dart';
 import 'core/theme/clay_theme.dart';
-import 'viewmodels/generator_viewmodel.dart';
+import 'viewmodels/document_preview_viewmodel.dart';
+import 'viewmodels/policy_editor_viewmodel.dart';
+import 'viewmodels/publisher_hosting_viewmodel.dart';
+import 'viewmodels/studio_shell_viewmodel.dart';
 import 'viewmodels/viewer_viewmodel.dart';
 import 'views/generator/generator_screen.dart';
 import 'views/legal/privacly_legal_screen.dart';
@@ -87,15 +94,49 @@ class PrivaclyApp extends StatelessWidget {
   static Route<dynamic> _buildGeneratorRoute(RouteSettings settings, Uri uri) {
     final initialAppName = uri.queryParameters['appName'];
     final initialPayload = uri.queryParameters['d'];
+
     return MaterialPageRoute<void>(
       settings: settings,
-      builder: (_) => ChangeNotifierProvider<GeneratorViewModel>(
-        create: (_) => GeneratorViewModel(
-          initialAppName: initialAppName,
-          initialEncodedPayload: initialPayload,
-        ),
-        child: const GeneratorScreen(),
-      ),
+      builder: (_) {
+        const codec = UrlCodecService();
+        const exportService = WebExportService();
+        const artifactGenerator = LegalClausesArtifactGenerator();
+        final hostingService = CloudHostingService(codec: codec, storage: exportService);
+
+        return MultiProvider(
+          providers: [
+            ChangeNotifierProvider<PolicyEditorViewModel>(
+              create: (_) => PolicyEditorViewModel(
+                codec: codec,
+                exportService: exportService,
+                initialAppName: initialAppName,
+                initialEncodedPayload: initialPayload,
+              ),
+            ),
+            ChangeNotifierProvider<PublisherHostingViewModel>(
+              create: (_) => PublisherHostingViewModel(hostingService: hostingService),
+            ),
+            ChangeNotifierProvider<DocumentPreviewViewModel>(
+              create: (ctx) => DocumentPreviewViewModel(
+                editor: ctx.read<PolicyEditorViewModel>(),
+                hosting: ctx.read<PublisherHostingViewModel>(),
+                generator: artifactGenerator,
+                codec: codec,
+                exportService: exportService,
+              ),
+            ),
+            ChangeNotifierProvider<StudioShellViewModel>(
+              create: (ctx) => StudioShellViewModel(
+                editor: ctx.read<PolicyEditorViewModel>(),
+                hosting: ctx.read<PublisherHostingViewModel>(),
+                preview: ctx.read<DocumentPreviewViewModel>(),
+                exportService: exportService,
+              ),
+            ),
+          ],
+          child: const GeneratorScreen(),
+        );
+      },
     );
   }
 }
