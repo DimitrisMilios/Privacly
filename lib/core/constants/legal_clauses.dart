@@ -103,9 +103,16 @@ class LegalDocument {
         buf.writeln('    <ul class="sdk-links">');
         for (final link in s.links) {
           final desc = link.description != null ? ' &mdash; ${LegalClauses.escapeHtml(link.description!)}' : '';
-          buf.writeln(
-            '      <li><a href="${LegalClauses.escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${LegalClauses.escapeHtml(link.label)}</a>$desc</li>',
-          );
+          final safeUrl = LegalClauses.sanitizeWebUrl(link.url);
+          if (safeUrl.isNotEmpty) {
+            buf.writeln(
+              '      <li><a href="${LegalClauses.escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${LegalClauses.escapeHtml(link.label)}</a>$desc</li>',
+            );
+          } else {
+            buf.writeln(
+              '      <li><strong>${LegalClauses.escapeHtml(link.label)}</strong>$desc</li>',
+            );
+          }
         }
         buf.writeln('    </ul>');
       }
@@ -800,11 +807,12 @@ class LegalClauses {
     };
 
     final bodyBuffer = StringBuffer();
-    if (style.logoUrl.trim().isNotEmpty || style.headerTagline.trim().isNotEmpty) {
+    final safeLogoUrl = sanitizeHttpsUrl(style.logoUrl);
+    if (safeLogoUrl.isNotEmpty || style.headerTagline.trim().isNotEmpty) {
       bodyBuffer.writeln('  <div class="brand-banner">');
-      if (style.logoUrl.trim().isNotEmpty) {
+      if (safeLogoUrl.isNotEmpty) {
         bodyBuffer.writeln(
-          '    <img class="brand-logo" src="${escapeHtml(style.logoUrl.trim())}" alt="${escapeHtml(app)} logo">',
+          '    <img class="brand-logo" src="${escapeHtml(safeLogoUrl)}" alt="${escapeHtml(app)} logo">',
         );
       }
       if (style.headerTagline.trim().isNotEmpty) {

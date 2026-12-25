@@ -35,6 +35,9 @@ class NaturalLegalDocumentSurface extends StatelessWidget {
         ? style.footerNote.trim()
         : '© ${DateTime.now().year} $dev. All rights reserved.';
 
+    final safeLogoUrl = LegalClauses.sanitizeHttpsUrl(style.logoUrl);
+    final safeSupportUrl = LegalClauses.sanitizeWebUrl(config.supportUrl);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -53,19 +56,19 @@ class NaturalLegalDocumentSurface extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (style.logoUrl.trim().isNotEmpty ||
+                if (safeLogoUrl.isNotEmpty ||
                     style.headerTagline.trim().isNotEmpty ||
-                    config.supportUrl.trim().isNotEmpty) ...[
+                    safeSupportUrl.isNotEmpty) ...[
                   Wrap(
                     spacing: 14,
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (style.logoUrl.trim().isNotEmpty)
+                      if (safeLogoUrl.isNotEmpty)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: Image.network(
-                            style.logoUrl.trim(),
+                            safeLogoUrl,
                             width: 44,
                             height: 44,
                             fit: BoxFit.cover,
@@ -105,13 +108,13 @@ class NaturalLegalDocumentSurface extends StatelessWidget {
                                 color: palette.mutedTextColor,
                               ),
                             ),
-                          if (config.supportUrl.trim().isNotEmpty)
+                          if (safeSupportUrl.isNotEmpty)
                             MouseRegion(
                               cursor: SystemMouseCursors.click,
                               child: GestureDetector(
-                                onTap: () => onOpenLink(config.supportUrl.trim()),
+                                onTap: () => onOpenLink(safeSupportUrl),
                                 child: Text(
-                                  config.supportUrl.trim(),
+                                  safeSupportUrl,
                                   style: NaturalDocumentPalette.textStyle(
                                     style.fontFamily,
                                     fontSize: 13,
@@ -335,55 +338,71 @@ class _NaturalSectionBlock extends StatelessWidget {
         for (final link in section.links)
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: palette.subtleFillColor,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: palette.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => onOpenLink(link.url),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              link.label,
-                              style: NaturalDocumentPalette.textStyle(
-                                fontFamily,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                                color: palette.accentColor,
-                                decoration: TextDecoration.underline,
-                              ),
+            child: Builder(
+              builder: (context) {
+                final safeUrl = LegalClauses.sanitizeWebUrl(link.url);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: palette.subtleFillColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: palette.borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (safeUrl.isNotEmpty)
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: GestureDetector(
+                            onTap: () => onOpenLink(safeUrl),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    link.label,
+                                    style: NaturalDocumentPalette.textStyle(
+                                      fontFamily,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.accentColor,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(Icons.open_in_new_rounded, size: 14, color: palette.accentColor),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 5),
-                          Icon(Icons.open_in_new_rounded, size: 14, color: palette.accentColor),
-                        ],
-                      ),
-                    ),
+                        )
+                      else
+                        Text(
+                          link.label,
+                          style: NaturalDocumentPalette.textStyle(
+                            fontFamily,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.primaryTextColor,
+                          ),
+                        ),
+                      if (link.description != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          link.description!,
+                          style: NaturalDocumentPalette.textStyle(
+                            fontFamily,
+                            fontSize: 13.5,
+                            color: palette.mutedTextColor,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (link.description != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      link.description!,
-                      style: NaturalDocumentPalette.textStyle(
-                        fontFamily,
-                        fontSize: 13.5,
-                        color: palette.mutedTextColor,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
           ),
       ],

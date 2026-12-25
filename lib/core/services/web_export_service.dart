@@ -19,8 +19,16 @@ class WebExportService {
     platform.downloadHtmlFile(filename: filename, htmlContent: htmlContent);
   }
 
+  /// Returns true only for `https://` or `http://` URLs with a non-empty host.
+  static bool isSafeWebUrl(String raw) {
+    final uri = Uri.tryParse(raw.trim());
+    return uri != null && (uri.isScheme('https') || uri.isScheme('http')) && uri.host.isNotEmpty;
+  }
+
   void openInNewTab(String url) {
-    platform.openInNewTab(url);
+    final trimmed = url.trim();
+    if (!isSafeWebUrl(trimmed)) return;
+    platform.openInNewTab(trimmed);
   }
 
   void printCurrentPage() {

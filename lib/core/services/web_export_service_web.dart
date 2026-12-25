@@ -17,7 +17,11 @@ void downloadHtmlFile({required String filename, required String htmlContent}) {
 }
 
 void openInNewTab(String url) {
-  web.window.open(url, '_blank', 'noopener,noreferrer');
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null || (!uri.isScheme('https') && !uri.isScheme('http')) || uri.host.isEmpty) {
+    return;
+  }
+  web.window.open(uri.toString(), '_blank', 'noopener,noreferrer');
 }
 
 void printCurrentPage() {

@@ -4,6 +4,7 @@ import 'package:privacly/core/constants/legal_clauses.dart';
 import 'package:privacly/core/services/cloud_hosting_service.dart';
 import 'package:privacly/core/services/local_hosting_adapter.dart';
 import 'package:privacly/core/services/url_codec_service.dart';
+import 'package:privacly/core/services/web_export_service.dart';
 import 'package:privacly/main.dart';
 import 'package:privacly/models/policy_config.dart';
 import 'package:privacly/models/policy_template_style.dart';
@@ -109,6 +110,34 @@ void main() {
       expect(html, isNot(contains('Generated with Privacly')));
       expect(html, isNot(contains('<script>alert(1)</script>')));
       expect(html, contains('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    });
+
+    test('standalone HTML and WebExportService strip javascript: and insecure logo URL schemes', () {
+      final config = PolicyConfig.saasSubscription(appName: 'SafeHtmlApp').copyWith(
+        templateStyle: const PolicyTemplateStyle(
+          logoUrl: 'javascript:alert(1)',
+        ),
+        customSdks: const [
+          SdkItem(
+            id: 'custom_evil',
+            name: 'EvilSDK',
+            category: SdkCategory.other,
+            officialPrivacyUrl: 'javascript:steal()',
+            legalSnippet: 'Untrusted URL.',
+            isCustom: true,
+          ),
+        ],
+      );
+
+      final html = LegalClauses.buildStandaloneHtml(config);
+      expect(html, isNot(contains('javascript:')));
+      expect(html, isNot(contains('<img class="brand-logo"')));
+      expect(html, contains('<strong>EvilSDK</strong>'));
+
+      expect(WebExportService.isSafeWebUrl('https://privacly.web.app'), isTrue);
+      expect(WebExportService.isSafeWebUrl('http://example.com'), isTrue);
+      expect(WebExportService.isSafeWebUrl('javascript:alert(1)'), isFalse);
+      expect(WebExportService.isSafeWebUrl('data:text/html,<script>alert(1)</script>'), isFalse);
     });
 
     test('buildPublicDocumentJson emits structured schema for p.html and strips non-http(s) URLs', () {
