@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:privacly/core/constants/legal_clauses.dart';
 import 'package:privacly/core/services/cloud_hosting_service.dart';
 import 'package:privacly/core/services/local_hosting_adapter.dart';
@@ -13,10 +12,6 @@ import 'package:privacly/viewmodels/generator_viewmodel.dart';
 import 'package:privacly/viewmodels/viewer_viewmodel.dart';
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
   setUp(() {
     CloudHostingService.clearMemoryStoreForTests();
   });

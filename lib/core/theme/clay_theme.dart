@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'clay_decorations.dart';
 
@@ -100,10 +99,24 @@ class ClayDimensions {
 class ClayTheme {
   const ClayTheme._();
 
+  /// System-first humanist/geometric UI font stack (zero runtime font fetches,
+  /// zero layout shifts, fast shaping on low-end CPUs).
+  static const List<String> systemFontFallback = [
+    'Inter',
+    'Segoe UI',
+    '-apple-system',
+    'BlinkMacSystemFont',
+    'Roboto',
+    'Helvetica Neue',
+    'Arial',
+    'sans-serif',
+  ];
+
   static TextTheme textTheme() {
-    final base = GoogleFonts.nunitoTextTheme(ThemeData.light().textTheme).apply(
+    final base = ThemeData.light().textTheme.apply(
       bodyColor: ClayColors.textPrimary,
       displayColor: ClayColors.textPrimary,
+      fontFamilyFallback: systemFontFallback,
     );
     return base.copyWith(
       displayLarge: base.displayLarge?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -1.4),
