@@ -50,7 +50,7 @@ class FirebaseHostingAdapter extends PolicyHostingBackend {
       if (fbUser == null) {
         throw const CloudHostingException('Sign-in did not return an authenticated account.');
       }
-      return _hydratePublisherWithConsent(fbUser, fallbackProvider: provider);
+      return await _hydratePublisherWithConsent(fbUser, fallbackProvider: provider);
     } on fb_auth.FirebaseAuthException catch (e) {
       throw CloudHostingException(_friendlyAuthError(e, provider));
     } catch (e) {
