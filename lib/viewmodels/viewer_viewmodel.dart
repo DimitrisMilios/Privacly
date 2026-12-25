@@ -27,10 +27,10 @@ class ViewerViewModel extends ChangeNotifier {
     this.slugId,
     UrlCodecService codec = const UrlCodecService(),
     WebExportService exportService = const WebExportService(),
-    CloudHostingService hostingService = const CloudHostingService(),
+    CloudHostingService? hostingService,
   })  : _codec = codec,
         _exportService = exportService,
-        _hostingService = hostingService {
+        _hostingService = hostingService ?? CloudHostingService(codec: codec, storage: exportService) {
     _initialize();
   }
 

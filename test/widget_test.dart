@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:privacly/core/constants/legal_clauses.dart';
 import 'package:privacly/core/services/cloud_hosting_service.dart';
+import 'package:privacly/core/services/local_hosting_adapter.dart';
 import 'package:privacly/core/services/url_codec_service.dart';
 import 'package:privacly/main.dart';
 import 'package:privacly/models/policy_config.dart';
@@ -116,6 +117,57 @@ void main() {
       expect(html, isNot(contains('<script>alert(1)</script>')));
       expect(html, contains('&lt;script&gt;alert(1)&lt;/script&gt;'));
     });
+
+    test('buildPublicDocumentJson emits structured schema for p.html and strips non-http(s) URLs', () {
+      final config = PolicyConfig.saasSubscription(appName: 'SafeApp').copyWith(
+        supportUrl: 'javascript:alert(1)',
+        templateStyle: const PolicyTemplateStyle(
+          themeMode: PolicyThemeMode.dark,
+          fontFamily: PolicyFontFamily.serif,
+          layoutStyle: PolicyLayoutStyle.minimalFlat,
+          accentHex: '#059669',
+          logoUrl: 'http://insecure.example.com/logo.png',
+          headerTagline: 'Legal Portal',
+          footerNote: '© 2026 SafeApp LLC',
+          showTableOfContents: false,
+        ),
+        customSdks: const [
+          SdkItem(
+            id: 'custom_evil',
+            name: 'EvilSDK',
+            category: SdkCategory.other,
+            officialPrivacyUrl: 'javascript:steal()',
+            legalSnippet: 'Untrusted URL test.',
+            isCustom: true,
+          ),
+        ],
+      );
+
+      final json = LegalClauses.buildPublicDocumentJson(config);
+      expect(json['v'], equals(1));
+      expect(json['appName'], equals('SafeApp'));
+      expect(json['supportUrl'], equals(''));
+      expect(json['docType'], equals('both'));
+
+      final style = json['style'] as Map<String, dynamic>;
+      expect(style['theme'], equals('dark'));
+      expect(style['font'], equals('serif'));
+      expect(style['layout'], equals('flat'));
+      expect(style['accent'], equals('#059669'));
+      expect(style['logoUrl'], equals(''));
+      expect(style['toc'], isFalse);
+
+      final privacy = json['privacy'] as Map<String, dynamic>;
+      final sections = privacy['sections'] as List<dynamic>;
+      expect(sections, isNotEmpty);
+      final sdkSection = sections
+          .cast<Map<String, dynamic>>()
+          .firstWhere((s) => s['id'] == 'third-party-sdks');
+      final links = (sdkSection['links'] as List<dynamic>).cast<Map<String, dynamic>>();
+      final evilLink = links.firstWhere((l) => l['label'] == 'EvilSDK');
+      expect(evilLink['url'], equals(''));
+      expect(json['terms'], isA<Map<String, dynamic>>());
+    });
   });
 
   group('5-Project Cloud Hosting, Auth & Legal Consent Shield', () {
@@ -182,6 +234,86 @@ void main() {
       expect(vm.isSignedIn, isFalse);
       expect(vm.hostedProjectCount, equals(0));
     });
+
+    test('CloudHostingService reuses freed slot, validates appName cap, and stores structured documentJson', () async {
+      final adapter = LocalHostingAdapter();
+      final service = CloudHostingService(backend: adapter);
+      expect(service.isLiveCloud, isFalse);
+
+      var user = await service.signInWithProvider(
+        provider: AuthProviderType.google,
+        customEmail: 'indie@studio.dev',
+      );
+      user = await service.recordLegalConsent(user);
+
+      final restored = await service.restoreCurrentUser();
+      expect(restored?.uid, equals(user.uid));
+      expect(restored?.legalConsentAccepted, isTrue);
+
+      // App Name > 120 chars must be rejected before writing to Firestore
+      await expectLater(
+        () => service.saveOrPublishProject(
+          user: user,
+          config: PolicyConfig.zeroDataUtility(appName: 'A' * 121),
+        ),
+        throwsA(isA<CloudHostingException>()),
+      );
+
+      final p1 = await service.saveOrPublishProject(
+        user: user,
+        config: PolicyConfig.zeroDataUtility(appName: 'App One'),
+      );
+      final p2 = await service.saveOrPublishProject(
+        user: user,
+        config: PolicyConfig.zeroDataUtility(appName: 'App Two'),
+      );
+      final p3 = await service.saveOrPublishProject(
+        user: user,
+        config: PolicyConfig.zeroDataUtility(appName: 'App Three'),
+      );
+      expect([p1.slotIndex, p2.slotIndex, p3.slotIndex], equals([1, 2, 3]));
+
+      // Delete slot 2 -> next publish must reclaim slot 2 cleanly
+      await service.deleteProject(user: user, slugId: p2.slugId);
+      final pReclaimed = await service.saveOrPublishProject(
+        user: user,
+        config: PolicyConfig.firebaseAdMob(appName: 'Reclaimed App'),
+      );
+      expect(pReclaimed.slotIndex, equals(2));
+
+      final storedDocJson = adapter.readStoredDocumentJson(pReclaimed.slugId);
+      expect(storedDocJson, isNotNull);
+      expect(storedDocJson, contains('"appName":"Reclaimed App"'));
+    });
+
+    test('GeneratorViewModel tracks hasUnsavedChanges and dispatches primary action cleanly', () async {
+      final vm = GeneratorViewModel(initialAppName: 'SyncTest');
+      expect(vm.isLiveCloudMode, isFalse);
+      expect(vm.hasUnsavedChanges, isFalse);
+
+      await vm.signIn(
+        provider: AuthProviderType.google,
+        email: 'sync@studio.dev',
+        acceptLegalConsent: true,
+      );
+
+      final publishRes = await vm.publishUpdateOrCopyPrimaryAction();
+      expect(publishRes.success, isTrue);
+      expect(vm.hasUnsavedChanges, isFalse);
+
+      // Synced click copies existing URL without creating a new slot
+      final copyRes = await vm.publishUpdateOrCopyPrimaryAction();
+      expect(copyRes.success, isTrue);
+      expect(copyRes.message, contains('Copied'));
+      expect(vm.hostedProjectCount, equals(1));
+
+      vm.setAppName('SyncTest v2');
+      expect(vm.hasUnsavedChanges, isTrue);
+
+      final updateRes = await vm.publishUpdateOrCopyPrimaryAction();
+      expect(updateRes.success, isTrue);
+      expect(vm.hasUnsavedChanges, isFalse);
+    });
   });
 
   group('Widget smoke tests', () {
@@ -237,6 +369,43 @@ void main() {
 
       expect(find.text('Open-Source Liability Shield & Terms of Service'), findsOneWidget);
       expect(find.textContaining('No Legal Advice'), findsWidgets);
+    });
+
+    testWidgets('PolicyViewerScreen renders Document Not Found recovery card on corrupted /view?d=', (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(const PrivaclyApp(initialRoute: '/view?d=broken_payload'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Document Not Found'), findsOneWidget);
+    });
+
+    testWidgets('Sign-In modal displays OAuth buttons, Local Preview notice, and opens 5-slot dashboard after login',
+        (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(const PrivaclyApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sign In (Google / GitHub)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Continue with GitHub'), findsOneWidget);
+      expect(find.textContaining('Local Preview Mode'), findsOneWidget);
+
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Projects (0/5)'), findsOneWidget);
+      await tester.tap(find.text('Projects (0/5)'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Free Plan Quota: 0 of 5 Projects Used'), findsOneWidget);
     });
   });
 }

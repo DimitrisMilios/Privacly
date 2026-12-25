@@ -12,7 +12,7 @@ class ExportDock extends StatelessWidget {
 
   Future<void> _handlePublishOrCopyLink(BuildContext context) async {
     final vm = context.read<GeneratorViewModel>();
-    final result = await vm.publishOrUpdateHostedPolicy();
+    final result = await vm.publishUpdateOrCopyPrimaryAction();
     if (!context.mounted) return;
 
     if (result.requiresAuth) {
@@ -56,6 +56,14 @@ class ExportDock extends StatelessWidget {
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 760;
 
+                final isDirty = vm.hasUnsavedChanges;
+                final badgeBg = activeProject != null
+                    ? (isDirty ? ClayColors.amberSoft : ClayColors.sageSoft)
+                    : ClayColors.primarySoft;
+                final badgeFg = activeProject != null
+                    ? (isDirty ? ClayColors.olive : ClayColors.sageDeep)
+                    : ClayColors.primaryDeep;
+
                 final statusBadge = Tooltip(
                   message: vm.hostedUrl,
                   child: GestureDetector(
@@ -63,26 +71,30 @@ class ExportDock extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color: activeProject != null ? ClayColors.sageSoft : ClayColors.primarySoft,
+                        color: badgeBg,
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            activeProject != null ? Icons.cloud_done_rounded : Icons.lock_outline_rounded,
+                            activeProject != null
+                                ? (isDirty ? Icons.edit_notifications_rounded : Icons.cloud_done_rounded)
+                                : Icons.lock_outline_rounded,
                             size: 15,
-                            color: activeProject != null ? ClayColors.sageDeep : ClayColors.primaryDeep,
+                            color: badgeFg,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             activeProject != null
-                                ? '/p/${activeProject.slugId} (Slot ${activeProject.slotIndex}/${vm.maxProjects})'
+                                ? '/p/${activeProject.slugId}${isDirty ? ' · Unsaved' : ' · Synced'} (Slot ${activeProject.slotIndex}/${vm.maxProjects})'
                                 : (vm.isSignedIn
                                     ? '${vm.hostedProjectCount}/${vm.maxProjects} Hosted Slots Used'
-                                    : 'Login Required to Host (Max 5 Free)'),
+                                    : (vm.isLiveCloudMode
+                                        ? 'Sign In to Host (Max 5 Free)'
+                                        : 'Local Preview · Login for 5 Free Slots')),
                             style: TextStyle(
-                              color: activeProject != null ? ClayColors.sageDeep : ClayColors.primaryDeep,
+                              color: badgeFg,
                               fontSize: ClayDimensions.fontSm,
                               fontWeight: FontWeight.w800,
                             ),
@@ -93,9 +105,13 @@ class ExportDock extends StatelessWidget {
                   ),
                 );
 
-                final primaryLabel = activeProject != null
-                    ? (isCompact ? 'Update /p/ Link' : 'Update & Copy /p/ Link')
-                    : (isCompact ? 'Host /p/ Link' : 'Publish & Copy /p/ Link');
+                final primaryLabel = vm.isPublishing
+                    ? 'Publishing…'
+                    : (activeProject != null
+                        ? (isDirty
+                            ? (isCompact ? 'Update •' : 'Update /p/ Link •')
+                            : (isCompact ? 'Copy /p/' : 'Copy /p/ Link'))
+                        : (isCompact ? 'Host /p/ Link' : 'Publish & Copy /p/ Link'));
 
                 return Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -113,8 +129,9 @@ class ExportDock extends StatelessWidget {
                           label: primaryLabel,
                           icon: activeProject != null ? Icons.cloud_upload_rounded : Icons.link_rounded,
                           ripple: true,
+                          busy: vm.isPublishing,
                           size: isCompact ? ClayButtonSize.compact : ClayButtonSize.regular,
-                          onPressed: vm.isPublishing ? null : () => _handlePublishOrCopyLink(context),
+                          onPressed: () => _handlePublishOrCopyLink(context),
                         ),
                         ClayButton.olive(
                           label: isCompact ? 'Preview' : 'Open Public Page',

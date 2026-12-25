@@ -115,6 +115,10 @@ class _SignInDialogState extends State<_SignInDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final vm = context.watch<GeneratorViewModel>();
+    final isLive = vm.isLiveCloudMode;
+    final busy = vm.isAuthBusy;
+
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -126,25 +130,53 @@ class _SignInDialogState extends State<_SignInDialog> {
           icon: Icons.lock_outline_rounded,
           trailing: IconButton(
             icon: const Icon(Icons.close_rounded, color: ClayColors.textMuted),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: busy ? null : () => Navigator.of(context).pop(),
           ),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClayField(
-                  controller: _emailCtrl,
-                  label: 'Developer Account Email (Optional override)',
-                  hint: 'developer@studio.com',
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 12),
-                ClayField(
-                  controller: _nameCtrl,
-                  label: 'Publisher / GitHub Handle (Optional)',
-                  hint: 'Indie Studio',
-                ),
-                const SizedBox(height: 16),
+                if (!isLive) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: ClayColors.amberSoft,
+                      borderRadius: BorderRadius.circular(ClayDimensions.radiusClaySm),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded, size: 18, color: ClayColors.olive),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Local Preview Mode — Firebase Web credentials are not configured in this build. Accounts and /p/ links are saved locally in this browser until deployed with Firebase.',
+                            style: TextStyle(
+                              color: ClayColors.textPrimary,
+                              fontSize: ClayDimensions.fontXs + 0.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ClayField(
+                    controller: _emailCtrl,
+                    label: 'Local Test Email (Optional)',
+                    hint: 'developer@studio.com',
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 12),
+                  ClayField(
+                    controller: _nameCtrl,
+                    label: 'Local Display Name (Optional)',
+                    hint: 'Indie Studio',
+                  ),
+                  const SizedBox(height: 16),
+                ],
 
                 // Mandatory Legal Liability Shield Checkbox
                 Container(
@@ -208,17 +240,17 @@ class _SignInDialogState extends State<_SignInDialog> {
                 const SizedBox(height: 18),
 
                 ClayButton.primary(
-                  label: 'Continue with Google',
+                  label: busy ? 'Signing in…' : 'Continue with Google',
                   icon: Icons.account_circle_rounded,
                   expand: true,
-                  onPressed: () => _handleSignIn(AuthProviderType.google),
+                  onPressed: busy ? null : () => _handleSignIn(AuthProviderType.google),
                 ),
                 const SizedBox(height: 12),
                 ClayButton.olive(
-                  label: 'Continue with GitHub',
+                  label: busy ? 'Signing in…' : 'Continue with GitHub',
                   icon: Icons.code_rounded,
                   expand: true,
-                  onPressed: () => _handleSignIn(AuthProviderType.github),
+                  onPressed: busy ? null : () => _handleSignIn(AuthProviderType.github),
                 ),
               ],
             ),
@@ -323,8 +355,11 @@ class _ProjectsDashboardDialog extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 10,
                         children: [
                           Text(
                             'Free Plan Quota: ${vm.hostedProjectCount} of ${vm.maxProjects} Projects Used',
@@ -477,15 +512,42 @@ class _ProjectsDashboardDialog extends StatelessWidget {
                   runSpacing: 10,
                   children: [
                     ClayButton.danger(
-                      label: 'Delete Account & All Policies',
+                      label: vm.isAuthBusy ? 'Deleting…' : 'Delete Account & All Policies',
                       icon: Icons.delete_forever_rounded,
                       size: ClayButtonSize.compact,
-                      onPressed: () async {
-                        final res = await vm.deleteAccountAndAllHostedPolicies();
-                        if (!context.mounted) return;
-                        Navigator.of(context).pop();
-                        ClayToast.show(context, res.message);
-                      },
+                      onPressed: vm.isAuthBusy
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  backgroundColor: ClayColors.clay,
+                                  title: const Text(
+                                    'Permanently Erase Account?',
+                                    style: TextStyle(fontWeight: FontWeight.w900, color: ClayColors.textPrimary),
+                                  ),
+                                  content: const Text(
+                                    'This immediately deletes your account and breaks all live /p/ URLs you published. This cannot be undone.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.of(ctx).pop(false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.of(ctx).pop(true),
+                                      style: TextButton.styleFrom(foregroundColor: ClayColors.coralDeep),
+                                      child: const Text('Erase Everything', style: TextStyle(fontWeight: FontWeight.w800)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true || !context.mounted) return;
+                              final res = await vm.deleteAccountAndAllHostedPolicies();
+                              if (!context.mounted) return;
+                              Navigator.of(context).pop();
+                              ClayToast.show(context, res.message, error: !res.success);
+                            },
                     ),
                     ClayButton.neutral(
                       label: 'Sign Out',

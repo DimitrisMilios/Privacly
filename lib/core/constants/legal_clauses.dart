@@ -114,6 +114,32 @@ class LegalDocument {
     buf.writeln('</article>');
     return buf.toString();
   }
+
+  /// Structured, XSS-safe JSON representation consumed by `web/p.html`.
+  Map<String, dynamic> toStructuredJson() => <String, dynamic>{
+        'title': title,
+        'subtitle': subtitle,
+        'effectiveDate': effectiveDate,
+        'sections': [
+          for (final s in sections)
+            <String, dynamic>{
+              'id': s.id,
+              'title': s.title,
+              if (s.paragraphs.isNotEmpty) 'paragraphs': s.paragraphs,
+              if (s.bullets.isNotEmpty) 'bullets': s.bullets,
+              if (s.links.isNotEmpty)
+                'links': [
+                  for (final link in s.links)
+                    <String, dynamic>{
+                      'label': link.label,
+                      'url': LegalClauses.sanitizeWebUrl(link.url),
+                      if (link.description != null && link.description!.isNotEmpty)
+                        'description': link.description,
+                    },
+                ],
+            },
+        ],
+      };
 }
 
 /// Curated catalogs and deterministic legal document generator for App Store & Google Play.
@@ -921,6 +947,61 @@ ${bodyBuffer.toString().trimRight()}
 </body>
 </html>
 ''';
+  }
+
+  /// Generates structured, XSS-safe JSON stored in Firestore `/policies/{slugId}`
+  /// and rendered via `textContent` in `web/p.html`.
+  static Map<String, dynamic> buildPublicDocumentJson(PolicyConfig config) {
+    final app = _displayApp(config);
+    final dev = _displayDev(config);
+    final style = config.templateStyle;
+    final includePrivacy =
+        config.docType == PolicyDocType.privacyPolicy || config.docType == PolicyDocType.both;
+    final includeTerms =
+        config.docType == PolicyDocType.termsAndConditions || config.docType == PolicyDocType.both;
+
+    return <String, dynamic>{
+      'v': 1,
+      'appName': app,
+      'devName': dev,
+      'supportUrl': sanitizeWebUrl(config.supportUrl),
+      'effectiveDate': config.effectiveDate,
+      'docType': config.docType.code,
+      'style': <String, dynamic>{
+        'theme': style.themeMode.code,
+        'font': style.fontFamily.code,
+        'layout': style.layoutStyle.code,
+        'accent': PolicyTemplateStyle.normalizeHex(style.accentHex),
+        'logoUrl': sanitizeHttpsUrl(style.logoUrl),
+        'tagline': style.headerTagline.trim(),
+        'footerNote': style.footerNote.trim(),
+        'toc': style.showTableOfContents,
+      },
+      if (includePrivacy) 'privacy': buildPrivacyPolicy(config).toStructuredJson(),
+      if (includeTerms) 'terms': buildTermsAndConditions(config).toStructuredJson(),
+    };
+  }
+
+  /// Strips any URL that does not use `https://` with a valid host (for mixed-content-safe images).
+  static String sanitizeHttpsUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.isScheme('https') || uri.host.isEmpty) {
+      return '';
+    }
+    return uri.toString();
+  }
+
+  /// Strips any URL that does not use `https://` or `http://` with a valid host.
+  static String sanitizeWebUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || (!uri.isScheme('https') && !uri.isScheme('http')) || uri.host.isEmpty) {
+      return '';
+    }
+    return uri.toString();
   }
 
   static String escapeHtml(String input) {

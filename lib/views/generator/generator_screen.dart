@@ -97,19 +97,28 @@ class _GeneratorScreenState extends State<GeneratorScreen> {
                                     onPressed: () => Navigator.of(context).pushNamed('/legal'),
                                   ),
                                   const SizedBox(width: 8),
-                                ],
-                                Flexible(
-                                  child: ClayButton(
-                                    variant: vm.isSignedIn ? ClayButtonVariant.olive : ClayButtonVariant.primary,
-                                    label: vm.isSignedIn
-                                        ? (showFullLabels
-                                            ? 'Projects (${vm.hostedProjectCount}/${vm.maxProjects})'
-                                            : '${vm.hostedProjectCount}/${vm.maxProjects}')
-                                        : (showFullLabels ? 'Sign In (Google / GitHub)' : 'Login'),
-                                    icon: vm.isSignedIn ? Icons.folder_copy_rounded : Icons.login_rounded,
-                                    size: ClayButtonSize.compact,
-                                    onPressed: () => AuthProjectsDialogs.showAccountOrProjectsModal(context),
+                                ] else if (!isUltraCompact) ...[
+                                  Tooltip(
+                                    message: 'Platform Terms & Liability Shield (/legal)',
+                                    child: IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                                      icon: const Icon(Icons.gavel_rounded, size: 18, color: ClayColors.olive),
+                                      onPressed: () => Navigator.of(context).pushNamed('/legal'),
+                                    ),
                                   ),
+                                  const SizedBox(width: 4),
+                                ],
+                                ClayButton(
+                                  variant: vm.isSignedIn ? ClayButtonVariant.olive : ClayButtonVariant.primary,
+                                  label: vm.isSignedIn
+                                      ? (showFullLabels
+                                          ? 'Projects (${vm.hostedProjectCount}/${vm.maxProjects})'
+                                          : '${vm.hostedProjectCount}/${vm.maxProjects}')
+                                      : (showFullLabels ? 'Sign In (Google / GitHub)' : 'Login'),
+                                  icon: vm.isSignedIn ? Icons.folder_copy_rounded : Icons.login_rounded,
+                                  size: ClayButtonSize.compact,
+                                  onPressed: () => AuthProjectsDialogs.showAccountOrProjectsModal(context),
                                 ),
                                 if (!isUltraCompact) ...[
                                   const SizedBox(width: 8),

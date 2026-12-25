@@ -74,6 +74,7 @@ class GeneratorViewModel extends ChangeNotifier {
   List<HostedProject> _hostedProjects = const [];
   String? _activeProjectSlugId;
   bool _isPublishing = false;
+  bool _isAuthBusy = false;
 
   // Cached derived artifacts recomputed only when _config changes.
   late LegalDocument _privacyDoc;
@@ -100,8 +101,20 @@ class GeneratorViewModel extends ChangeNotifier {
     _recomputeArtifacts();
     _syncPreviewTab();
     _exportService.setDocumentTitle('Privacly — App Privacy Policy & Terms Studio');
-    if (_currentUser != null) {
-      _refreshHostedProjects();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final restored = await _hostingService.restoreCurrentUser();
+      _currentUser = restored;
+      if (restored != null) {
+        await _refreshHostedProjects();
+      } else {
+        notifyListeners();
+      }
+    } catch (_) {
+      // Non-fatal on startup; user can sign in explicitly.
     }
   }
 
@@ -171,6 +184,7 @@ class GeneratorViewModel extends ChangeNotifier {
   int get formRevision => _formRevision;
 
   AuthUser? get currentUser => _currentUser;
+  bool get isLiveCloudMode => _hostingService.isLiveCloud;
   bool get isSignedIn => _currentUser != null;
   bool get hasAcceptedLegalConsent => _currentUser?.legalConsentAccepted == true;
   List<HostedProject> get hostedProjects => _hostedProjects;
@@ -180,6 +194,7 @@ class GeneratorViewModel extends ChangeNotifier {
       _activeProjectSlugId == null && _hostedProjects.length >= HostedProject.maxProjectsPerUser;
   String? get activeProjectSlugId => _activeProjectSlugId;
   bool get isPublishing => _isPublishing;
+  bool get isAuthBusy => _isAuthBusy;
 
   HostedProject? get activeHostedProject {
     if (_activeProjectSlugId == null) return null;
@@ -187,6 +202,13 @@ class GeneratorViewModel extends ChangeNotifier {
       if (p.slugId == _activeProjectSlugId) return p;
     }
     return null;
+  }
+
+  /// True when an already-published `/p/<slug>` slot has local edits not yet synced.
+  bool get hasUnsavedChanges {
+    final active = activeHostedProject;
+    if (active == null) return false;
+    return active.config != _config;
   }
 
   String? consumeInitialBannerMessage() {
@@ -274,20 +296,36 @@ class GeneratorViewModel extends ChangeNotifier {
     String? displayName,
     bool acceptLegalConsent = false,
   }) async {
-    var user = await _hostingService.signInWithProvider(
-      provider: provider,
-      customEmail: email,
-      customDisplayName: displayName,
-    );
-    if (acceptLegalConsent && !user.legalConsentAccepted) {
-      user = await _hostingService.recordLegalConsent(user);
+    _isAuthBusy = true;
+    notifyListeners();
+    try {
+      var user = await _hostingService.signInWithProvider(
+        provider: provider,
+        customEmail: email,
+        customDisplayName: displayName,
+      );
+      _currentUser = user;
+      await _refreshHostedProjects();
+      if (acceptLegalConsent && !user.legalConsentAccepted) {
+        user = await _hostingService.recordLegalConsent(
+          user,
+          currentProjectCount: _hostedProjects.length,
+        );
+        _currentUser = user;
+        notifyListeners();
+      }
+      return ExportActionResult(
+        success: true,
+        message: 'Signed in with ${provider.label} as ${user.email}. (${_hostedProjects.length}/$maxProjects slots used)',
+      );
+    } on CloudHostingException catch (e) {
+      return ExportActionResult(success: false, message: e.message);
+    } catch (e) {
+      return ExportActionResult(success: false, message: 'Sign-in failed: $e');
+    } finally {
+      _isAuthBusy = false;
+      notifyListeners();
     }
-    _currentUser = user;
-    await _refreshHostedProjects();
-    return ExportActionResult(
-      success: true,
-      message: 'Signed in with ${provider.label} as ${user.email}. (${_hostedProjects.length}/$maxProjects slots used)',
-    );
   }
 
   Future<ExportActionResult> acceptLegalDisclaimer() async {
@@ -299,22 +337,41 @@ class GeneratorViewModel extends ChangeNotifier {
         requiresAuth: true,
       );
     }
-    _currentUser = await _hostingService.recordLegalConsent(user);
+    _isAuthBusy = true;
     notifyListeners();
-    return const ExportActionResult(
-      success: true,
-      message: 'Legal disclaimer accepted. You can now publish up to 5 hosted policies.',
-    );
+    try {
+      _currentUser = await _hostingService.recordLegalConsent(
+        user,
+        currentProjectCount: _hostedProjects.length,
+      );
+      return const ExportActionResult(
+        success: true,
+        message: 'Legal disclaimer accepted. You can now publish up to 5 hosted policies.',
+      );
+    } on CloudHostingException catch (e) {
+      return ExportActionResult(success: false, message: e.message);
+    } finally {
+      _isAuthBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<ExportActionResult> signOut() async {
-    await _hostingService.signOut();
-    _currentUser = null;
-    _hostedProjects = const [];
-    _activeProjectSlugId = null;
-    _recomputeArtifacts();
+    _isAuthBusy = true;
     notifyListeners();
-    return const ExportActionResult(success: true, message: 'Signed out of your developer account.');
+    try {
+      await _hostingService.signOut();
+      _currentUser = null;
+      _hostedProjects = const [];
+      _activeProjectSlugId = null;
+      _recomputeArtifacts();
+      return const ExportActionResult(success: true, message: 'Signed out of your developer account.');
+    } catch (e) {
+      return ExportActionResult(success: false, message: 'Sign-out failed: $e');
+    } finally {
+      _isAuthBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<ExportActionResult> deleteAccountAndAllHostedPolicies() async {
@@ -322,16 +379,24 @@ class GeneratorViewModel extends ChangeNotifier {
     if (user == null) {
       return const ExportActionResult(success: false, message: 'No active account.');
     }
-    await _hostingService.deleteAccountAndAllPolicies(user);
-    _currentUser = null;
-    _hostedProjects = const [];
-    _activeProjectSlugId = null;
-    _recomputeArtifacts();
+    _isAuthBusy = true;
     notifyListeners();
-    return const ExportActionResult(
-      success: true,
-      message: 'Account and all hosted privacy policy links permanently deleted.',
-    );
+    try {
+      await _hostingService.deleteAccountAndAllPolicies(user);
+      _currentUser = null;
+      _hostedProjects = const [];
+      _activeProjectSlugId = null;
+      _recomputeArtifacts();
+      return const ExportActionResult(
+        success: true,
+        message: 'Account and all hosted privacy policy links permanently deleted.',
+      );
+    } on CloudHostingException catch (e) {
+      return ExportActionResult(success: false, message: e.message);
+    } finally {
+      _isAuthBusy = false;
+      notifyListeners();
+    }
   }
 
   /// Creates a new project draft slot so the next publish creates a fresh `/p/<slug-id>`.
@@ -353,6 +418,15 @@ class GeneratorViewModel extends ChangeNotifier {
     _activeProjectSlugId = project.slugId;
     _formRevision++;
     _updateConfig(project.config);
+  }
+
+  /// Smart primary dock action: copies the existing synced `/p/<slug>` URL
+  /// immediately without redundant writes, or publishes/updates when new or dirty.
+  Future<ExportActionResult> publishUpdateOrCopyPrimaryAction() {
+    if (activeHostedProject != null && !hasUnsavedChanges) {
+      return copyHostedLink();
+    }
+    return publishOrUpdateHostedPolicy();
   }
 
   /// Publishes a new `/p/<slug-id>` policy or updates the currently selected project slot.
@@ -411,17 +485,21 @@ class GeneratorViewModel extends ChangeNotifier {
     if (user == null) {
       return const ExportActionResult(success: false, message: 'Sign in required.');
     }
-    await _hostingService.deleteProject(user: user, slugId: slugId);
-    if (_activeProjectSlugId == slugId) {
-      _activeProjectSlugId = null;
+    try {
+      await _hostingService.deleteProject(user: user, slugId: slugId);
+      if (_activeProjectSlugId == slugId) {
+        _activeProjectSlugId = null;
+      }
+      _hostedProjects = await _hostingService.listUserProjects(user.uid);
+      _recomputeArtifacts();
+      notifyListeners();
+      return ExportActionResult(
+        success: true,
+        message: 'Deleted /p/$slugId (${_hostedProjects.length}/$maxProjects slots used).',
+      );
+    } on CloudHostingException catch (e) {
+      return ExportActionResult(success: false, message: e.message);
     }
-    _hostedProjects = await _hostingService.listUserProjects(user.uid);
-    _recomputeArtifacts();
-    notifyListeners();
-    return ExportActionResult(
-      success: true,
-      message: 'Deleted /p/$slugId (${_hostedProjects.length}/$maxProjects slots used).',
-    );
   }
 
   // Mutations

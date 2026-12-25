@@ -1,15 +1,19 @@
 rules_version = '2';
 
-// Privacly Open-Source Firestore Security Rules (100% Spark Free-Plan Compatible)
+// Privacly Production Firestore Security Rules (100% Spark Free-Plan Compatible)
 // -----------------------------------------------------------------------------
-// Enforces:
-// 1. Strict 5-project maximum per user via fixed slot documents (`slot_1` .. `slot_5`)
-//    and atomic user document counters — zero Cloud Functions required!
-// 2. Mandatory Legal Disclaimer acceptance (`legalConsentAccepted == true`)
-//    before publishing any hosted privacy policy.
-// 3. Payload size & schema validation so malicious actors cannot abuse free-tier storage.
-// 4. Public read-only access to `/policies/{slugId}` for App Store & Google Play reviewers;
-//    strict owner-only writes and full GDPR account/project deletion support.
+// Server-side invariants enforced mathematically with zero Cloud Functions:
+// 1. Strict 5-slot cap per Publisher via fixed document IDs (`slot_1` .. `slot_5`)
+//    with `slotDocId == 'slot_' + string(slotIndex)` verification.
+// 2. Mandatory Liability Shield consent (`users/{uid}.legalConsentAccepted == true`)
+//    verified server-side via `getAfter` on every policy create and update.
+// 3. Anti-hijacking & immutable Policy Slug: `allow create` vs `allow update`
+//    are split so only `resource.data.ownerUid` can modify an existing slug and
+//    neither `slugId` nor `slotIndex` can be changed on update.
+// 4. Strict field size caps (`payload` <= 16 KB, `documentJson` <= 64 KB) to
+//    protect Spark free-tier storage quotas.
+// 5. Public `get` on `/policies/{slugId}` for App Store/Google Play reviewers
+//    and `web/p.html`; owner-only `list`, `create`, `update`, and `delete`.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -32,8 +36,48 @@ service cloud.firestore {
         && slugId.matches('^[a-z0-9-]+$');
     }
 
-    // 1. User Profile & Legal Consent Acceptance Record
-    //    Stores zero tracking data — only auth UID, legal disclaimer timestamp, and active slot map.
+    function hasValidPolicyFields(slugId) {
+      let data = request.resource.data;
+      return isValidSlugId(slugId)
+        && data.keys().hasOnly([
+          'slugId',
+          'slotIndex',
+          'ownerUid',
+          'appName',
+          'payload',
+          'documentJson',
+          'legalConsentAccepted',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.slugId == slugId
+        && data.ownerUid == request.auth.uid
+        && isValidSlotIndex(data.slotIndex)
+        && data.legalConsentAccepted == true
+        && data.appName is string
+        && data.appName.size() >= 1
+        && data.appName.size() <= 120
+        && data.payload is string
+        && data.payload.size() >= 10
+        && data.payload.size() <= 16384
+        && data.documentJson is string
+        && data.documentJson.size() >= 20
+        && data.documentJson.size() <= 65536
+        && data.createdAt is string
+        && data.updatedAt is string;
+    }
+
+    function hasVerifiedConsentAndSlot(slugId, slotIndex) {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let slotPath = /databases/$(database)/documents/users/$(request.auth.uid)/slots/$('slot_' + string(slotIndex));
+      return existsAfter(userPath)
+        && getAfter(userPath).data.legalConsentAccepted == true
+        && existsAfter(slotPath)
+        && getAfter(slotPath).data.slugId == slugId
+        && getAfter(slotPath).data.ownerUid == request.auth.uid;
+    }
+
+    // 1. Publisher Profile & Liability Shield Consent Record (zero tracking data)
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -47,45 +91,51 @@ service cloud.firestore {
         ])
         && request.resource.data.uid == uid
         && request.resource.data.legalConsentAccepted == true
+        && request.resource.data.legalConsentAcceptedAt is string
+        && request.resource.data.legalConsentVersion is string
         && request.resource.data.projectCount is int
         && request.resource.data.projectCount >= 0
-        && request.resource.data.projectCount <= 5;
+        && request.resource.data.projectCount <= 5
+        && request.resource.data.updatedAt is string;
       allow delete: if isOwner(uid);
 
-      // 2. Fixed 5 Project Slots per User (`slot_1` through `slot_5`)
-      //    Guarantees mathematically that a user can never exceed 5 hosted policies.
+      // 2. Fixed Five Hosting Slots (`slot_1` .. `slot_5`)
       match /slots/{slotDocId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid)
           && slotDocId in ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5']
+          && request.resource.data.keys().hasOnly([
+            'slotIndex',
+            'slugId',
+            'ownerUid',
+            'updatedAt'
+          ])
           && isValidSlotIndex(request.resource.data.slotIndex)
+          && slotDocId == 'slot_' + string(request.resource.data.slotIndex)
           && isValidSlugId(request.resource.data.slugId)
-          && request.resource.data.ownerUid == uid;
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.updatedAt is string;
         allow delete: if isOwner(uid);
       }
     }
 
-    // 3. Public Hosted Privacy Policies (`/p/{slugId}`)
-    //    Anyone with the link (App Store / Google Play / end-users) can read.
-    //    Only the authenticated owner with an active legal consent record and valid slot (1..5) can write/delete.
+    // 3. Public Hosted Legal Policies (`/p/{slugId}`)
     match /policies/{slugId} {
       allow get: if true;
       allow list: if isSignedIn()
         && resource.data.ownerUid == request.auth.uid;
 
-      allow create, update: if isSignedIn()
-        && isValidSlugId(slugId)
-        && request.resource.data.ownerUid == request.auth.uid
-        && isValidSlotIndex(request.resource.data.slotIndex)
-        && request.resource.data.legalConsentAccepted == true
-        && request.resource.data.appName is string
-        && request.resource.data.appName.size() >= 1
-        && request.resource.data.appName.size() <= 120
-        && request.resource.data.payload is string
-        && request.resource.data.payload.size() >= 10
-        && request.resource.data.payload.size() <= 16384
-        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$('slot_' + string(request.resource.data.slotIndex)))
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$('slot_' + string(request.resource.data.slotIndex))).data.slugId == slugId;
+      allow create: if isSignedIn()
+        && hasValidPolicyFields(slugId)
+        && hasVerifiedConsentAndSlot(slugId, request.resource.data.slotIndex);
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.slugId == resource.data.slugId
+        && request.resource.data.slotIndex == resource.data.slotIndex
+        && request.resource.data.createdAt == resource.data.createdAt
+        && hasValidPolicyFields(slugId)
+        && hasVerifiedConsentAndSlot(slugId, request.resource.data.slotIndex);
 
       allow delete: if isSignedIn()
         && resource.data.ownerUid == request.auth.uid;

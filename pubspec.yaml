@@ -1,5 +1,5 @@
 name: privacly
-description: "Zero-backend Privacy Policy and Terms & Conditions generator & instant host for indie App Store and Google Play developers."
+description: "Open-source Privacy Policy and Terms & Conditions generator & instant host for indie App Store and Google Play developers."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -18,6 +18,10 @@ dependencies:
   archive: ^4.0.9
   web: ^1.1.0
   http: ^1.2.2
+  firebase_core: ^3.12.1
+  firebase_auth: ^5.5.1
+  cloud_firestore: ^5.6.5
+  firebase_app_check: ^0.3.2+4
 
 dev_dependencies:
   flutter_test:

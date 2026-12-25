@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -209,6 +210,7 @@ class ClayButton extends StatelessWidget {
   final ClayButtonSize size;
   final bool expand;
   final bool ripple;
+  final bool busy;
 
   const ClayButton({
     super.key,
@@ -219,6 +221,7 @@ class ClayButton extends StatelessWidget {
     this.size = ClayButtonSize.regular,
     this.expand = false,
     this.ripple = false,
+    this.busy = false,
   });
 
   const ClayButton.primary({
@@ -229,6 +232,7 @@ class ClayButton extends StatelessWidget {
     this.size = ClayButtonSize.regular,
     this.expand = false,
     this.ripple = false,
+    this.busy = false,
   }) : variant = ClayButtonVariant.primary;
 
   const ClayButton.olive({
@@ -239,6 +243,7 @@ class ClayButton extends StatelessWidget {
     this.size = ClayButtonSize.regular,
     this.expand = false,
     this.ripple = false,
+    this.busy = false,
   }) : variant = ClayButtonVariant.olive;
 
   const ClayButton.neutral({
@@ -249,6 +254,7 @@ class ClayButton extends StatelessWidget {
     this.size = ClayButtonSize.regular,
     this.expand = false,
     this.ripple = false,
+    this.busy = false,
   }) : variant = ClayButtonVariant.neutral;
 
   const ClayButton.danger({
@@ -259,6 +265,7 @@ class ClayButton extends StatelessWidget {
     this.size = ClayButtonSize.regular,
     this.expand = false,
     this.ripple = false,
+    this.busy = false,
   }) : variant = ClayButtonVariant.danger;
 
   double get _height => switch (size) {
@@ -314,7 +321,7 @@ class ClayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
+    final enabled = onPressed != null && !busy;
     final fg = _foreground;
     final iconSize = size == ClayButtonSize.compact ? 15.0 : 17.0;
 
@@ -322,7 +329,14 @@ class ClayButton extends StatelessWidget {
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[
+        if (busy) ...[
+          SizedBox(
+            width: iconSize,
+            height: iconSize,
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: fg),
+          ),
+          const SizedBox(width: 8),
+        ] else if (icon != null) ...[
           Icon(icon, size: iconSize, color: fg),
           const SizedBox(width: 7),
         ],
@@ -968,6 +982,7 @@ class _ClayToastOverlay extends StatefulWidget {
 
 class _ClayToastOverlayState extends State<_ClayToastOverlay> with SingleTickerProviderStateMixin {
   late final AnimationController _slide;
+  Timer? _dismissTimer;
   bool _closing = false;
 
   @override
@@ -977,18 +992,20 @@ class _ClayToastOverlayState extends State<_ClayToastOverlay> with SingleTickerP
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _slide.springTo(1, spring: ClayMotion.of(context).bouncy);
-      Future<void>.delayed(widget.duration, _close);
+      _dismissTimer = Timer(widget.duration, _close);
     });
   }
 
   void _close() {
     if (_closing || !mounted) return;
+    _dismissTimer?.cancel();
     _closing = true;
     _slide.springTo(0, spring: ClayMotion.of(context).snappy).then((_) => widget.onDone());
   }
 
   @override
   void dispose() {
+    _dismissTimer?.cancel();
     _slide.dispose();
     super.dispose();
   }

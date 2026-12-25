@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 
+import 'core/config/firebase_bootstrap.dart';
 import 'core/theme/clay_motion.dart';
 import 'core/theme/clay_theme.dart';
 import 'viewmodels/generator_viewmodel.dart';
@@ -10,8 +11,10 @@ import 'views/generator/generator_screen.dart';
 import 'views/legal/privacly_legal_screen.dart';
 import 'views/viewer/policy_viewer_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy();
+  await FirebaseBootstrap.initialize();
   runApp(const PrivaclyApp());
 }
 

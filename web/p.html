@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Legal Document</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --ink: #0F172A;
+      --secondary: #334155;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --subtle: #F1F5F9;
+      --accent: #2563EB;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #090D16;
+      --surface: #111827;
+      --ink: #F8FAFC;
+      --secondary: #E2E8F0;
+      --muted: #94A3B8;
+      --border: #1E293B;
+      --subtle: rgba(30, 41, 59, 0.6);
+    }
+
+    html[data-theme="light"][data-layout="flat"] {
+      --bg: #FFFFFF;
+    }
+
+    html[data-theme="dark"][data-layout="flat"] {
+      --bg: #0B0F19;
+      --surface: #0B0F19;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html[data-theme="system"] {
+        --bg: #090D16;
+        --surface: #111827;
+        --ink: #F8FAFC;
+        --secondary: #E2E8F0;
+        --muted: #94A3B8;
+        --border: #1E293B;
+        --subtle: rgba(30, 41, 59, 0.6);
+      }
+      html[data-theme="system"][data-layout="flat"] {
+        --bg: #0B0F19;
+        --surface: #0B0F19;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 40px 16px 64px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      line-height: 1.68;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html[data-layout="flat"] body {
+      padding: 24px 16px 56px;
+    }
+
+    .shell {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .paper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 44px clamp(20px, 5vw, 52px);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    }
+
+    html[data-layout="flat"] .paper {
+      border: 0;
+      border-radius: 0;
+      padding: 12px 4px;
+      box-shadow: none;
+    }
+
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+
+    .brand-tagline {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .brand-url {
+      display: inline-block;
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.55rem, 3.2vw, 1.95rem);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .meta {
+      margin: 0 0 20px;
+      font-size: 14px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .meta-sub {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 0 0 24px;
+    }
+
+    .toc {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 28px;
+    }
+
+    .toc-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
+    .toc-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+
+    .toc-link {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .toc-link:hover { text-decoration: underline; }
+
+    section { margin-bottom: 28px; }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    p {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: var(--secondary);
+    }
+
+    ul.bullets {
+      margin: 0 0 12px;
+      padding-left: 20px;
+    }
+
+    ul.bullets li {
+      margin-bottom: 8px;
+      font-size: 14.5px;
+      color: var(--secondary);
+    }
+
+    .sdk-card {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 6px 0 10px;
+    }
+
+    .sdk-link {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 14.5px;
+      text-decoration: underline;
+    }
+
+    .sdk-desc {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .state-card {
+      max-width: 460px;
+      margin: 72px auto;
+      padding: 32px;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .state-card h1 {
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .state-card p {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .tabs, .toc { display: none !important; }
+      .paper { border: 0; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="shell">
+    <div class="state-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Loading document…</p>
+    </div>
+  </div>
+
+  <script src="/p-config.js" onerror="window.__PRIVACLY_FIREBASE_CONFIG__=window.__PRIVACLY_FIREBASE_CONFIG__||{}"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var FONT_STACKS = {
+        sans: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        serif: 'Georgia, "Iowan Old Style", "Apple Garamond", "Times New Roman", serif',
+        mono: '"JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace'
+      };
+
+      var root = document.getElementById('app');
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (typeof text === 'string') node.textContent = text;
+        return node;
+      }
+
+      function safeHttpsUrl(raw) {
+        if (typeof raw !== 'string') return '';
+        var trimmed = raw.trim();
+        if (!trimmed) return '';
+        try {
+          var parsed = new URL(trimmed);
+          if (parsed.protocol === 'https:') {
+            return parsed.href;
+          }
+        } catch (_) {}
+        return '';
+      }
+
+      function safeWebUrl(raw) {
+        if (typeof raw !== 'string') return '';
+        var trimmed = raw.trim();
+        if (!trimmed) return '';
+        try {
+          var parsed = new URL(trimmed);
+          if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.href;
+          }
+        } catch (_) {}
+        return '';
+      }
+
+      function safeHex(raw) {
+        if (typeof raw === 'string' && /^#[0-9A-Fa-f]{6}$/.test(raw.trim())) {
+          return raw.trim();
+        }
+        return '#2563EB';
+      }
+
+      function showError(title, message) {
+        document.title = title;
+        clearNode(root);
+        var card = el('div', 'state-card');
+        card.appendChild(el('h1', null, title));
+        card.appendChild(el('p', null, message));
+        root.appendChild(card);
+      }
+
+      function applyStyle(style) {
+        var s = style && typeof style === 'object' ? style : {};
+        var theme = s.theme === 'dark' || s.theme === 'system' ? s.theme : 'light';
+        var layout = s.layout === 'flat' ? 'flat' : 'card';
+        var font = FONT_STACKS[s.font] || FONT_STACKS.sans;
+        var accent = safeHex(s.accent);
+
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.setAttribute('data-layout', layout);
+        document.documentElement.style.setProperty('--font', font);
+        document.documentElement.style.setProperty('--accent', accent);
+      }
+
+      function renderDocument(payload, activeKey) {
+        var doc = activeKey === 'terms' ? payload.terms : payload.privacy;
+        if (!doc) doc = payload.privacy || payload.terms;
+        if (!doc) {
+          showError('Document Unavailable', 'This policy document is empty or corrupted.');
+          return;
+        }
+
+        document.title = typeof doc.title === 'string' && doc.title ? doc.title : 'Legal Document';
+        clearNode(root);
+
+        var style = payload.style && typeof payload.style === 'object' ? payload.style : {};
+        var canSwitch = payload.docType === 'both' && payload.privacy && payload.terms;
+
+        if (canSwitch) {
+          var tabBar = el('div', 'tabs');
+          tabBar.setAttribute('role', 'tablist');
+
+          var privacyBtn = el('button', 'tab-btn', 'Privacy Policy');
+          privacyBtn.type = 'button';
+          privacyBtn.setAttribute('role', 'tab');
+          privacyBtn.setAttribute('aria-selected', activeKey !== 'terms' ? 'true' : 'false');
+          privacyBtn.addEventListener('click', function () { renderDocument(payload, 'privacy'); });
+
+          var termsBtn = el('button', 'tab-btn', 'Terms & Conditions');
+          termsBtn.type = 'button';
+          termsBtn.setAttribute('role', 'tab');
+          termsBtn.setAttribute('aria-selected', activeKey === 'terms' ? 'true' : 'false');
+          termsBtn.addEventListener('click', function () { renderDocument(payload, 'terms'); });
+
+          tabBar.appendChild(privacyBtn);
+          tabBar.appendChild(termsBtn);
+          root.appendChild(tabBar);
+        }
+
+        var paper = el('main', 'paper');
+        var logoHref = safeHttpsUrl(style.logoUrl);
+        var supportHref = safeWebUrl(payload.supportUrl);
+        var tagline = typeof style.tagline === 'string' ? style.tagline.trim() : '';
+
+        if (logoHref || tagline || supportHref) {
+          var brandRow = el('div', 'brand-row');
+          if (logoHref) {
+            var img = el('img', 'brand-logo');
+            img.src = logoHref;
+            img.alt = (payload.appName || 'App') + ' logo';
+            img.addEventListener('error', function () { img.style.display = 'none'; });
+            brandRow.appendChild(img);
+          }
+          var brandMeta = el('div');
+          if (tagline) brandMeta.appendChild(el('p', 'brand-tagline', tagline));
+          if (supportHref) {
+            var a = el('a', 'brand-url', supportHref);
+            a.href = supportHref;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            brandMeta.appendChild(a);
+          }
+          brandRow.appendChild(brandMeta);
+          paper.appendChild(brandRow);
+        }
+
+        paper.appendChild(el('h1', null, doc.title || 'Legal Document'));
+
+        var meta = el('p', 'meta');
+        if (doc.subtitle) meta.appendChild(el('span', 'meta-sub', doc.subtitle));
+        if (doc.subtitle && doc.effectiveDate) meta.appendChild(el('span', null, '·'));
+        if (doc.effectiveDate) meta.appendChild(el('span', null, 'Effective Date: ' + doc.effectiveDate));
+        paper.appendChild(meta);
+        paper.appendChild(el('hr'));
+
+        var sections = Array.isArray(doc.sections) ? doc.sections : [];
+        if (style.toc !== false && sections.length > 3) {
+          var toc = el('nav', 'toc');
+          toc.setAttribute('aria-label', 'Table of contents');
+          toc.appendChild(el('p', 'toc-title', 'Contents'));
+          var tocList = el('div', 'toc-list');
+          sections.forEach(function (sec, idx) {
+            var sid = 'sec-' + idx;
+            var link = el('a', 'toc-link', (idx + 1) + '. ' + (sec.title || 'Section'));
+            link.href = '#' + sid;
+            tocList.appendChild(link);
+          });
+          toc.appendChild(tocList);
+          paper.appendChild(toc);
+        }
+
+        sections.forEach(function (sec, idx) {
+          var sectionEl = el('section');
+          sectionEl.id = 'sec-' + idx;
+          sectionEl.appendChild(el('h2', null, (idx + 1) + '. ' + (sec.title || 'Section')));
+
+          if (Array.isArray(sec.paragraphs)) {
+            sec.paragraphs.forEach(function (text) {
+              if (typeof text === 'string' && text) {
+                sectionEl.appendChild(el('p', null, text));
+              }
+            });
+          }
+
+          if (Array.isArray(sec.bullets) && sec.bullets.length > 0) {
+            var ul = el('ul', 'bullets');
+            sec.bullets.forEach(function (item) {
+              if (typeof item === 'string' && item) {
+                ul.appendChild(el('li', null, item));
+              }
+            });
+            sectionEl.appendChild(ul);
+          }
+
+          if (Array.isArray(sec.links) && sec.links.length > 0) {
+            sec.links.forEach(function (lnk) {
+              if (!lnk || typeof lnk !== 'object') return;
+              var card = el('div', 'sdk-card');
+              var href = safeWebUrl(lnk.url);
+              if (href) {
+                var a = el('a', 'sdk-link', lnk.label || href);
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                card.appendChild(a);
+              } else {
+                card.appendChild(el('strong', null, lnk.label || 'Third-Party Service'));
+              }
+              if (typeof lnk.description === 'string' && lnk.description) {
+                card.appendChild(el('p', 'sdk-desc', lnk.description));
+              }
+              sectionEl.appendChild(card);
+            });
+          }
+
+          paper.appendChild(sectionEl);
+        });
+
+        root.appendChild(paper);
+
+        var footerNote = typeof style.footerNote === 'string' && style.footerNote.trim()
+          ? style.footerNote.trim()
+          : '© ' + new Date().getFullYear() + ' ' + (payload.devName || 'Developer') + '. All rights reserved.';
+        root.appendChild(el('footer', null, footerNote));
+      }
+
+      // Parse `/p/<slugId>` from current pathname
+      var match = window.location.pathname.match(/^\/p\/([a-z0-9-]{3,80})\/?$/i);
+      if (!match) {
+        showError('Document Not Found', 'The requested legal document link is invalid.');
+        return;
+      }
+
+      var slugId = match[1].toLowerCase();
+      var cfg = window.__PRIVACLY_FIREBASE_CONFIG__ || {};
+      var projectId = typeof cfg.projectId === 'string' ? cfg.projectId.trim() : '';
+      var apiKey = typeof cfg.apiKey === 'string' ? cfg.apiKey.trim() : '';
+
+      if (!projectId) {
+        showError(
+          'Document Unavailable',
+          'Hosted cloud configuration is missing on this deployment.'
+        );
+        return;
+      }
+
+      var endpoint = 'https://firestore.googleapis.com/v1/projects/' +
+        encodeURIComponent(projectId) +
+        '/databases/(default)/documents/policies/' +
+        encodeURIComponent(slugId) +
+        (apiKey ? '?key=' + encodeURIComponent(apiKey) : '');
+
+      fetch(endpoint)
+        .then(function (res) {
+          if (res.status === 404) {
+            throw new Error('NOT_FOUND');
+          }
+          if (!res.ok) {
+            throw new Error('HTTP_' + res.status);
+          }
+          return res.json();
+        })
+        .then(function (data) {
+          var rawJson = data && data.fields && data.fields.documentJson && data.fields.documentJson.stringValue;
+          if (!rawJson) {
+            throw new Error('EMPTY');
+          }
+          var payload = JSON.parse(rawJson);
+          applyStyle(payload.style);
+          var initialTab = payload.docType === 'terms' ? 'terms' : 'privacy';
+          renderDocument(payload, initialTab);
+        })
+        .catch(function (err) {
+          if (err && err.message === 'NOT_FOUND') {
+            showError(
+              'Document Not Found',
+              'This legal document (/p/' + slugId + ') does not exist or has been removed by its publisher.'
+            );
+          } else {
+            showError(
+              'Unable to Load Document',
+              'Please refresh the page in a moment or contact the application publisher.'
+            );
+          }
+        });
+    })();
+  </script>
+</body>
+</html>
