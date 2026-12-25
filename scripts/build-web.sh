@@ -31,7 +31,7 @@ window.__PRIVACLY_FIREBASE_CONFIG__ = {
 };
 EOF
 
-flutter build web --release \
+flutter build web --release --wasm \
   --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" \
   --dart-define="FIREBASE_AUTH_DOMAIN=$FIREBASE_AUTH_DOMAIN" \
   --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID" \
